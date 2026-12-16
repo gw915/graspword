@@ -2,7 +2,8 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#f4f6f9" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -12,17 +13,29 @@
   <title>GraspWord 單字卡製作</title>
   <script>
     (function () {
+      const root = document.documentElement;
+      const getSystemTheme = () => window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       try {
         const savedTheme = localStorage.getItem('vocab_flashcard_theme_v1');
-        document.documentElement.dataset.theme = ['light', 'dark', 'retro'].includes(savedTheme) ? savedTheme : 'light';
+        const savedSystemPreference = localStorage.getItem('vocab_flashcard_system_theme_v1');
+        // Default to following the OS unless the user has explicitly saved a choice.
+        const useSystemPreference = savedSystemPreference === null
+          ? true
+          : savedSystemPreference === 'true';
+        root.dataset.systemTheme = String(useSystemPreference);
+        root.dataset.theme = useSystemPreference
+          ? getSystemTheme()
+          : (['light', 'dark', 'retro'].includes(savedTheme) ? savedTheme : 'light');
       } catch (error) {
-        document.documentElement.dataset.theme = 'light';
+        root.dataset.systemTheme = 'true';
+        root.dataset.theme = getSystemTheme();
       }
+      const themeColor = { light: '#f4f6f9', dark: '#202a36', retro: '#f4ecd8' }[root.dataset.theme] || '#f4f6f9';
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor);
     })();
   </script>
   <style>
     :root {
-      color-scheme: light;
       --primary: #2563eb;
       --primary-dark: #1d4ed8;
       --primary-soft: #eff6ff;
@@ -57,10 +70,11 @@
       --menu-list-icon-bg: rgba(37, 99, 235, .08);
       --menu-list-icon-border: rgba(37, 99, 235, .18);
       --menu-list-icon-color: #2563eb;
+      --status-icon-shadow: 0 1px 1.5px rgba(30, 41, 59, 0.25);
+      --btn-primary-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
     }
 
     :root[data-theme="dark"] {
-      color-scheme: dark;
       --primary: #91b4df;
       --primary-dark: #a9c5e8;
       --primary-soft: #354a63;
@@ -94,10 +108,11 @@
       --menu-list-icon-bg: rgba(147, 197, 253, .12);
       --menu-list-icon-border: rgba(147, 197, 253, .22);
       --menu-list-icon-color: #93c5fd;
+      --status-icon-shadow: 0 0 2px rgba(226, 232, 240, 0.24);
+      --btn-primary-shadow: 0 4px 12px rgba(142, 179, 230, 0.22);
     }
 
     :root[data-theme="retro"] {
-      color-scheme: light;
       --primary: #536b4e;
       --primary-dark: #40563d;
       --primary-soft: #e5eadc;
@@ -131,6 +146,8 @@
       --menu-list-icon-bg: color-mix(in srgb, var(--primary-soft) 45%, transparent);
       --menu-list-icon-border: color-mix(in srgb, var(--accent-line) 60%, transparent);
       --menu-list-icon-color: var(--primary);
+      --status-icon-shadow: 0 1px 1.5px rgba(91, 58, 31, 0.24);
+      --btn-primary-shadow: 0 4px 12px rgba(74, 93, 70, 0.28);
     }
 
     * { box-sizing: border-box; }
@@ -139,6 +156,7 @@
       margin: 0;
       min-height: 100vh;
       overflow-x: hidden;
+      color-scheme: light;
       color: var(--text);
       background: var(--bg);
       font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -161,6 +179,23 @@
       vertical-align: middle;
       pointer-events: none;
     }
+    .status-symbol {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.1em;
+      height: 1.1em;
+      flex-shrink: 0;
+      vertical-align: -0.18em;
+      filter: drop-shadow(var(--status-icon-shadow));
+    }
+    .status-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
     .ph-spin {
       animation: ph-spin 1.1s linear infinite;
     }
@@ -175,6 +210,50 @@
       min-height: 100vh;
       margin: 0 auto;
       padding: calc(env(safe-area-inset-top, 0px) + 28px) 16px max(28px, env(safe-area-inset-bottom));
+    }
+    /* Folder view uses a fixed control area and an independently scrolling card list. */
+    html.is-folder-view-active,
+    body.is-folder-view-active {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    .app-shell.is-folder-view-active {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 0;
+      overflow: hidden;
+      padding-bottom: 0;
+    }
+    .app-shell.is-folder-view-active #view-folder {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .app-shell.is-folder-view-active #view-folder > .folder-topbar,
+    .app-shell.is-folder-view-active #view-folder > .deck-toolbar,
+    .app-shell.is-folder-view-active #view-folder > .cards-heading {
+      flex: 0 0 auto;
+    }
+    .app-shell.is-folder-view-active #view-folder > .cards-heading {
+      margin-bottom: 0;
+      padding-bottom: 10px;
+      background: var(--bg);
+    }
+    .app-shell.is-folder-view-active #card-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      align-content: start;
+      padding: 0 2px max(28px, calc(env(safe-area-inset-bottom, 0px) + 16px));
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
     }
     .topbar {
       display: flex;
@@ -274,6 +353,18 @@
       object-fit: cover;
       display: block;
     }
+    .google-logout-icon-btn {
+      display:inline-flex;
+      flex:0 0 36px;
+      align-items:center;
+      justify-content:center;
+      width:36px;
+      min-width:36px;
+      height:36px;
+      padding:0;
+      border-radius:10px;
+    }
+    .google-logout-icon-btn svg { display:block; width:18px; height:18px; }
     .account-meta {
       min-width: 0;
       flex: 1;
@@ -396,8 +487,9 @@
     .btn:disabled { cursor: not-allowed; opacity: .5; }
     .btn.click-feedback { animation: button-feedback .2s ease; }
     @keyframes button-feedback { 0% { filter:brightness(1); } 45% { filter:brightness(.94); } 100% { filter:brightness(1); } }
-    .btn-primary { color: var(--button-on-primary); background: var(--primary); box-shadow: 0 5px 13px rgba(37, 99, 235, .18); }
-    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-primary { color: var(--button-on-primary); background: var(--primary); box-shadow: var(--btn-primary-shadow); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); box-shadow: var(--btn-primary-shadow); }
+    .btn-primary:active:not(:disabled), .btn-primary.is-pressed { box-shadow: var(--btn-primary-shadow); }
     .btn-export { color: var(--button-on-primary); background: var(--export-bg); border-color: var(--export-bg); box-shadow: 0 5px 13px rgba(16, 185, 129, .28); }
     .btn-export:hover:not(:disabled) { background: var(--export-hover-bg); border-color: var(--export-hover-bg); }
     .btn-soft { color: var(--primary); background: var(--primary-soft); border-color: var(--accent-line); }
@@ -449,13 +541,25 @@
       font-size: 15px;
       font-weight: 700;
     }
+    /* Keep both homepage section-title labels identical in every theme. */
+    .home-section-heading h3 > span {
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+    }
     .home-section-heading-icon {
       display: block;
       flex: 0 0 18px;
       width: 18px;
       height: 18px;
+      color: inherit;
       fill: currentColor;
       stroke-width: 1.75;
+    }
+    /* Keep the Lucide Book A icon outline-only; the shared heading rule fills other icons. */
+    .home-section-heading-icon.dictionary-preview-title-icon {
+      fill: none;
+      stroke: currentColor;
     }
     .home-section-subtitle {
       color: var(--muted);
@@ -612,6 +716,16 @@
     }
     .vocab-copy { flex: 1; min-width: 0; }
     .vocab-front { overflow-wrap: anywhere; font-size: 14px; font-weight: 800; line-height: 1.45; }
+    .vocab-phonetic {
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.4;
+      letter-spacing: .12px;
+      overflow-wrap: anywhere;
+      word-break: normal;
+    }
     .vocab-back { margin-top: 5px; color: #64748b; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
     .vocab-side {
       display: flex;
@@ -627,7 +741,7 @@
       gap: 5px;
       margin-top: auto;
     }
-    .status-badge { display: inline-flex; align-items: center; padding: 4px 7px; border-radius: 7px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+    .status-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; border-radius: 7px; font-size: 10px; font-weight: 800; white-space: nowrap; }
     .vocab-side .status-badge { padding: 3px 7px; font-size: 13px; line-height: 1.2; }
     .status-unpracticed { color: var(--neutral); background: var(--neutral-bg); }
     .status-unfamiliar { color: var(--warning); background: var(--warning-bg); }
@@ -648,6 +762,12 @@
     .home-mastery-summary strong { font-size: 19px; font-weight: 900; }
     .deck-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin: 4px 2px 14px; }
     .deck-total { color:var(--muted); font-size:12px; font-weight:800; }
+    .deck-status-group { display:flex; flex:1 1 auto; flex-direction:column; align-items:flex-start; min-width:0; }
+    .deck-progress-label { margin:0 0 5px; color:var(--muted); font-size:12px; font-weight:700; line-height:1.3; }
+    .study-exit-confirm-backdrop,
+    .study-exit-confirm-modal { outline:none !important; }
+    .study-exit-confirm-actions { margin-top:19px; }
+    .study-exit-confirm-actions .btn { min-height:44px; }
     .deck-status-summary {
       display: flex;
       flex-direction: column;
@@ -667,7 +787,7 @@
     .deck-status-line.is-unpracticed { color: var(--neutral); }
     .deck-tools { display:flex; flex:0 0 auto; align-items:center; justify-content:flex-end; gap:9px; }
     .deck-tools .btn { min-height:46px; }
-    .add-card-icon-btn { width:52px; height:46px; padding:0; font-size:28px; line-height:1; box-shadow:0 5px 13px rgba(37,99,235,.24); }
+    .add-card-icon-btn { width:52px; height:46px; padding:0; font-size:28px; line-height:1; box-shadow:var(--btn-primary-shadow); }
     .deck-practice-btn { min-width:96px; padding:0 16px; font-size:13.5px; }
     .cards-heading { align-items:center; flex-wrap:wrap; gap:9px; margin-top: 14px; }
     .cards-heading-title { display:flex; align-items:center; gap:8px; min-width:0; }
@@ -961,7 +1081,8 @@
     .optional-card-details-body.is-collapsed { grid-template-rows:0fr; padding-top:0; padding-bottom:0; opacity:0; }
     .optional-card-details-body .field { min-width:0; }
     .card-example-entry-row { display:grid; grid-template-columns:minmax(0,1fr) 40px; gap:7px; align-items:center; }
-    .card-example-add-btn { width:40px; min-width:40px; min-height:40px; padding:0; font-size:21px; line-height:1; }
+    .card-example-add-btn { display:inline-flex; align-items:center; justify-content:center; width:40px; min-width:40px; min-height:40px; padding:0; }
+    .card-example-add-btn svg { display:block; width:20px; height:20px; flex-shrink:0; }
     .card-example-list { display:grid; gap:7px; margin:9px 0 0; padding:0; list-style:none; counter-reset:card-example; }
     .card-example-item { display:grid; grid-template-columns:24px minmax(0,1fr) 30px; align-items:start; gap:7px; padding:8px 9px; border:1px solid var(--line); border-radius:10px; background:var(--surface-soft); counter-increment:card-example; animation:exampleItemIn 300ms cubic-bezier(.22,1,.36,1) both; }
     @keyframes exampleItemIn { from { opacity:0; transform:translateY(7px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
@@ -1025,7 +1146,7 @@
     }
     .preview-card-flip-control:focus { outline:none; }
     .preview-card-flip-control:focus-visible { outline:3px solid rgba(37,99,235,.22); outline-offset:5px; }
-    .preview-card-inner { position:absolute; inset:0; z-index:2; display:block; transform-style:preserve-3d; transition:transform .52s cubic-bezier(.2,.75,.2,1); pointer-events:none; }
+    .preview-card-inner { position:absolute; inset:0; z-index:2; display:block; transform-style:preserve-3d; transition:transform .48s cubic-bezier(.2,.75,.2,1); pointer-events:none; }
     .preview-card > .card-examples-overlay { z-index:4; }
     .preview-card-inner.is-flipped { transform:rotateY(180deg); }
     .preview-card.is-showing-examples .preview-card-inner,
@@ -1140,10 +1261,8 @@
       -webkit-backface-visibility:hidden;
       text-align:center;
     }
+    .preview-face-front { transform:rotateY(0deg); }
     .preview-face-back { transform:rotateY(180deg); background-color:var(--surface-soft); }
-    /* iOS Safari fallback: retire the front face at the midpoint of the 3D flip. */
-    .preview-face-front { visibility:visible; transition:visibility 0s linear .26s; }
-    .preview-card-inner.is-flipped .preview-face-front { visibility:hidden; }
     .preview-face-front.is-inactive,
     .preview-face-front.is-inactive * { pointer-events:none !important; }
     .preview-face .face-content:not(#preview-front-text) { max-height:68%; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--muted) var(--surface); }
@@ -1162,7 +1281,8 @@
       padding:6px 14px;
       border:1px solid transparent;
       border-radius:12px;
-      background-color:transparent;
+      background:transparent;
+      box-shadow:none;
       color:inherit;
       text-align:center;
       cursor:pointer;
@@ -1171,16 +1291,21 @@
       overflow:visible;
       transition:background-color .16s ease, border-color .16s ease;
     }
-    .preview-word-copy-trigger:hover,
+    @media (hover: hover) and (pointer: fine) {
+      .preview-word-copy-trigger:hover {
+        background-color:color-mix(in srgb, var(--text) 4%, transparent);
+        border-color:color-mix(in srgb, var(--text) 6%, transparent);
+      }
+      .preview-word-copy-trigger:hover .preview-word-copy-icon { opacity:.85; }
+    }
     .preview-word-copy-trigger:focus-visible {
       background-color:color-mix(in srgb, var(--text) 4%, transparent);
       border-color:color-mix(in srgb, var(--text) 6%, transparent);
     }
-    .preview-word-copy-trigger.is-copied,
-    .preview-word-copy-trigger.is-copied:hover,
-    .preview-word-copy-trigger.is-copied:focus-visible {
-      background-color:color-mix(in srgb, var(--text) 8%, transparent);
-      border-color:color-mix(in srgb, var(--text) 10%, transparent);
+    .preview-word-copy-trigger.is-copied {
+      background-color:color-mix(in srgb, var(--success) 12%, transparent);
+      border-color:color-mix(in srgb, var(--success) 36%, transparent);
+      box-shadow:0 2px 9px color-mix(in srgb, var(--success) 18%, transparent);
     }
     /* Render outside the 3D card/backface clipping context. Coordinates are
        supplied from the copy capsule's viewport rect when copying succeeds. */
@@ -1256,7 +1381,6 @@
       height:16px !important;
     }
     .preview-word-copy-icon.copy-check-icon { display:none; }
-    .preview-word-copy-trigger:hover .preview-word-copy-icon,
     .preview-word-copy-trigger:focus-visible .preview-word-copy-icon { opacity:.85; }
     .preview-word-copy-trigger:active .preview-word-copy-icon {
       opacity:.85;
@@ -1266,7 +1390,16 @@
     .preview-word-copy-trigger.is-copied .copy-check-icon {
       display:inline-flex;
       color:var(--success);
-      opacity:.95;
+      opacity:1;
+      transform-origin:center center;
+      animation:previewCopySuccessPop .62s cubic-bezier(.2,.85,.25,1) both;
+      filter:drop-shadow(0 1px 2px color-mix(in srgb, var(--success) 28%, transparent));
+    }
+    @keyframes previewCopySuccessPop {
+      0% { opacity:0; transform:translateY(.5px) scale(.42) rotate(-22deg); }
+      44% { opacity:1; transform:translateY(.5px) scale(1.34) rotate(10deg); }
+      70% { opacity:1; transform:translateY(.5px) scale(.9) rotate(-4deg); }
+      100% { opacity:1; transform:translateY(.5px) scale(1) rotate(0deg); }
     }
     .preview-face .study-card-back-content { width:100%; text-align:left; font-size:clamp(16px,4.5vw,21px); }
     .preview-face .study-card-back-content .meaning-line { grid-template-columns:52px minmax(0,1fr); gap:7px; }
@@ -1336,6 +1469,24 @@
       scrollbar-color: var(--muted) var(--surface);
       animation: modal-in .18s ease-out;
     }
+    /* Focus is still managed on each dialog card; hide only its outer focus ring. */
+    .modal,
+    .modal:focus,
+    .modal:focus-visible,
+    .modal-content,
+    .modal-content:focus,
+    .modal-content:focus-visible,
+    [role="dialog"],
+    [role="dialog"]:focus,
+    [role="dialog"]:focus-visible,
+    #install-guide-modal .install-guide-modal,
+    #install-guide-modal .install-guide-modal:focus,
+    #install-guide-modal .install-guide-modal:focus-visible,
+    .cloud-sync-panel,
+    .cloud-sync-panel:focus,
+    .cloud-sync-panel:focus-visible {
+      outline: none !important;
+    }
     /* Move only the short deck dialog card above the iOS keyboard.
        Keeping the backdrop padding fixed avoids flex re-centering jumps. */
     #create-deck-modal > .modal {
@@ -1375,7 +1526,7 @@
       transition:background .24s ease, color .24s ease, box-shadow .24s ease, transform .24s ease, border-color .24s ease;
     }
     .mode-tab:active { transform:scale(.98); }
-    .mode-tab[aria-selected="true"] { color:#fff; background:var(--primary); box-shadow:0 5px 13px rgba(37,99,235,.2); }
+    .mode-tab[aria-selected="true"] { color:#fff; background:var(--primary); box-shadow:var(--btn-primary-shadow); }
     [data-mode="devil"] .mode-tab[data-mode="devil"][aria-selected="true"] { background:#dc2626; box-shadow:0 5px 13px rgba(220,38,38,.2); }
     .mode-description {
       height:auto; min-height:unset; margin:12px 0 17px; padding:12px 16px; border:1px solid #dbeafe;
@@ -1399,6 +1550,9 @@
       font-size:12px; transition:opacity .2s ease, background .2s ease, border-color .2s ease;
     }
     .filter-option input { flex:0 0 auto; width:16px; height:16px; margin:0; accent-color:var(--mode-accent); }
+    .filter-option.is-system-locked > input { display:none; }
+    .filter-lock-slot { display:inline-flex; flex:0 0 16px; width:16px; height:16px; align-items:center; justify-content:center; color:var(--muted); }
+    .filter-lock-icon { display:block; width:16px; height:16px; }
     .filter-option .filter-label { flex:1; display: inline-flex; align-items: center; gap: 5px; }
     .filter-option .count-chip {
       min-width:27px; padding:3px 7px; border-radius:8px; text-align:center;
@@ -1422,6 +1576,92 @@
     .btn-start { transition:background .24s ease, box-shadow .24s ease, transform .16s ease; }
     .import-choice { display: grid; gap: 9px; margin-top: 18px; }
     .import-choice .btn { min-height: 45px; }
+    #install-guide-modal { z-index: 18; }
+    .install-guide-modal { width: min(100%, 460px); }
+    .install-guide-intro {
+      margin: 8px 0 15px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.65;
+    }
+    .install-guide-platforms { display: grid; gap: 10px; }
+    .install-guide-platform {
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--surface-soft);
+    }
+    .install-guide-platform h4 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 9px;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 850;
+    }
+    .install-guide-platform-mark {
+      display: inline-grid;
+      place-items: center;
+      flex: 0 0 27px;
+      width: 27px;
+      height: 27px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 16px;
+      line-height: 1;
+    }
+    .install-guide-platform-mark svg {
+      display: block;
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+    .install-guide-inline-emphasis {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      vertical-align: -0.18em;
+    }
+    .install-guide-inline-emphasis svg {
+      display: block;
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+    .install-guide-platform ol {
+      display: grid;
+      gap: 7px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .install-guide-platform li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      color: var(--text-secondary);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .install-guide-step-number {
+      display: inline-grid;
+      place-items: center;
+      flex: 0 0 19px;
+      width: 19px;
+      height: 19px;
+      margin-top: 1px;
+      border-radius: 50%;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 10px;
+      font-weight: 850;
+    }
+    .install-guide-platform strong { color: var(--text); font-weight: 850; }
+    .install-guide-actions { margin-top: 15px; }
+    .install-guide-actions .btn { min-height: 43px; padding-inline: 9px; font-size: 12px; }
 
     /* Backup Info List */
     .backup-info-list {
@@ -1725,6 +1965,33 @@
       transition: background-color .24s ease, border-color .24s ease, box-shadow .24s ease;
     }
     .study-face-back { transform: rotateY(180deg); background: #fbfdff; }
+    .study-face-front .study-card-status-pill {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 38px;
+      min-height: 32px;
+      padding: 5px 8px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--surface-soft);
+      line-height: 0;
+      pointer-events: none;
+    }
+    /* Keep the status badge in the front face's 3D plane. Do not promote it
+       with translateZ(0): iOS Safari can composite that child above the back. */
+    .study-card-inner.is-flipped .study-face-front .study-card-status-pill {
+      visibility: hidden;
+    }
+    .study-card-status-pill .status-symbol {
+      width: 18px;
+      height: 18px;
+      vertical-align: middle;
+    }
     .face-label { margin-bottom: 16px; color: #94a3b8; font-size: 10px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; }
     .study-meaning-heading {
       display: inline-flex;
@@ -1862,8 +2129,8 @@
     @keyframes view-leave { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-4px); } }
     @keyframes content-enter { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
     .shortcut { transition: transform .16s ease, background .16s ease, box-shadow .16s ease; }
-    .shortcut:hover { transform: translateY(-1px); box-shadow: 0 3px 9px rgba(37,99,235,.08); }
-    .shortcut:active { transform: scale(.97); }
+    .shortcut:hover { transform: translateY(-1px); box-shadow: var(--btn-primary-shadow); }
+    .shortcut:active { transform: scale(.97); box-shadow: var(--btn-primary-shadow); }
     /* Cloud initial-load guard: blocks edits until the signed-in account is hydrated. */
     .cloud-sync-overlay {
       position: fixed;
@@ -1947,7 +2214,6 @@
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
-      .preview-face-front { transition-delay:0s !important; }
     }
 
 
@@ -1980,6 +2246,11 @@
       color: var(--primary);
       box-shadow: 0 0 0 2px var(--primary-soft);
     }
+    .theme-option-btn:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
     .theme-swatch {
       display: block;
       width: 29px;
@@ -1992,7 +2263,8 @@
     .theme-swatch-dark { background: linear-gradient(135deg, #202a36 0 62%, #91b4df 62% 100%); }
     .theme-swatch-retro { background: linear-gradient(135deg, #f4ecd8 0 62%, #536b4e 62% 100%); }
 
-    /* Experience setting: audio feedback toggle */
+    /* Experience setting: audio feedback and system-theme toggles */
+    .theme-system-setting-row { margin-top: 10px; }
     .experience-setting-row {
       display: flex;
       align-items: center;
@@ -2122,6 +2394,10 @@
       color: var(--text);
       background: var(--bg);
     }
+    /* Keep native controls aligned with the selected app theme while the
+       document root continues to expose the real OS preference to matchMedia. */
+    :root[data-theme="dark"] body { color-scheme: dark; }
+    :root[data-theme="retro"] body { color-scheme: light; }
     :root[data-theme="dark"] .account-bar,
     :root[data-theme="dark"] .panel,
     :root[data-theme="dark"] .folder-item,
@@ -2588,6 +2864,50 @@
       scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 20px);
       margin-bottom: 6px;
     }
+    .dict-input-wrap {
+      position: relative;
+      min-width: 0;
+    }
+    .dict-input-wrap .dict-input {
+      width: 100%;
+      min-width: 0;
+      padding-right: 36px;
+    }
+    .dict-input::-webkit-search-cancel-button {
+      -webkit-appearance: none;
+      appearance: none;
+      display: none;
+    }
+    .dict-input-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      line-height: 1;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .dict-input-clear svg {
+      display: block;
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+    .dict-input-clear:hover,
+    .dict-input-clear:active {
+      background: var(--surface-soft);
+      color: var(--text);
+    }
     .dict-search-row {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto auto;
@@ -2685,6 +3005,9 @@
     }
     .dict-result-toggle svg { width:18px; height:18px; flex-shrink:0; stroke:currentColor; fill:none; }
     .dict-result-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       margin-top: 6px;
       padding: 6px 10px;
       border: 1px solid var(--line);
@@ -2693,6 +3016,20 @@
       background: var(--surface-soft);
       font-size: 12px;
       line-height: 1.55;
+      overflow-wrap: anywhere;
+    }
+    .dict-result-status-icon {
+      display: block;
+      flex: 0 0 18px;
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      fill: none;
+    }
+    .dict-result-status-text {
+      flex: 1 1 auto;
+      min-width: 0;
       overflow-wrap: anywhere;
     }
     .dict-result-status.is-warning {
@@ -3031,9 +3368,23 @@
       }
     }
 
-  </style>
+  
+    /* Match the homepage deck title and deck card-list title to the dictionary heading text color. */
+    :root .section-heading.home-section-heading h3 > span,
+    :root .cards-heading .cards-heading-title h3 > span {
+      color: var(--text);
+    }
+
+</style>
 </head>
 <body>
+  <svg id="status-icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
+  <defs>
+    <symbol id="status-icon-mastered" viewBox="0 0 256 256" fill="#00bb00"><path d="M216,48V208a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V48a8,8,0,0,1,8-8H208A8,8,0,0,1,216,48Z" opacity="0.2"></path><path d="M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM224,48V208a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32H208A16,16,0,0,1,224,48ZM208,208V48H48V208H208Z"></path></symbol>
+    <symbol id="status-icon-unfamiliar" viewBox="0 0 256 256" fill="#dbb414"><path d="M215.46,216H40.54C27.92,216,20,202.79,26.13,192.09L113.59,40.22c6.3-11,22.52-11,28.82,0l87.46,151.87C236,202.79,228.08,216,215.46,216Z" opacity="0.2"></path><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></symbol>
+    <symbol id="status-icon-unpracticed" viewBox="0 0 256 256" fill="#8e9bae"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity="0.2"></path><path d="M176,128a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h80A8,8,0,0,1,176,128Zm56,0A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"></path></symbol>
+  </defs>
+</svg>
   <main class="app-shell">
     <!-- Home view -->
     <section id="view-home" aria-labelledby="home-title">
@@ -3059,7 +3410,7 @@
 
       <p class="home-mastery-summary" id="home-mastery-summary" aria-live="polite">
         <svg class="ph-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M248,124a56.11,56.11,0,0,0-32-50.61V72a48,48,0,0,0-88-26.49A48,48,0,0,0,40,72v1.39a56,56,0,0,0,0,101.2V176a48,48,0,0,0,88,26.49A48,48,0,0,0,216,176v-1.41A56.09,56.09,0,0,0,248,124ZM88,208a32,32,0,0,1-31.81-28.56A55.87,55.87,0,0,0,64,180h8a8,8,0,0,0,0-16H64A40,40,0,0,1,50.67,86.27,8,8,0,0,0,56,78.73V72a32,32,0,0,1,64,0v68.26A47.8,47.8,0,0,0,88,128a8,8,0,0,0,0,16,32,32,0,0,1,0,64Zm104-44h-8a8,8,0,0,0,0,16h8a55.87,55.87,0,0,0,7.81-.56A32,32,0,1,1,168,144a8,8,0,0,0,0-16,47.8,47.8,0,0,0-32,12.26V72a32,32,0,0,1,64,0v6.73a8,8,0,0,0,5.33,7.54A40,40,0,0,1,192,164Zm16-52a8,8,0,0,1-8,8h-4a36,36,0,0,1-36-36V80a8,8,0,0,1,16,0v4a20,20,0,0,0,20,20h4A8,8,0,0,1,208,112ZM60,120H56a8,8,0,0,1,0-16h4A20,20,0,0,0,80,84V80a8,8,0,0,1,16,0v4A36,36,0,0,1,60,120Z"></path></svg>
-        <span id="home-mastery-copy">已經背熟 <strong id="home-mastered-count">0</strong> 個單字，嫩！</span>
+        <span id="home-mastery-copy">還沒開始背單字喔 搞啥？</span>
       </p>
 
       <!-- Google Account & Cloud Sync Status Bar -->
@@ -3085,11 +3436,11 @@
           </svg>
           <span>Google 登入</span>
         </button>
-        <button class="btn btn-quiet btn-small hidden" id="google-logout-btn" type="button">登出</button>
+        <button class="btn btn-quiet btn-small google-logout-icon-btn hidden" id="google-logout-btn" type="button" aria-label="登出" title="登出"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg></button>
       </div>
 
       <div class="guest-backup-hint" id="guest-backup-hint" role="note">
-        登入前，請先參考<button class="guest-backup-link" id="guest-backup-hint-link" type="button">資料儲存與雲端同步說明</button>（右上選單鈕）
+        登入前，請先參考<button class="guest-backup-link" id="guest-backup-hint-link" type="button">資料儲存與雲端同步說明</button>（右上選單）
       </div>
 
       <div class="deck-create-wrap">
@@ -3102,22 +3453,32 @@
       <section class="dictionary-preview" aria-labelledby="dictionary-preview-title">
         <div class="dictionary-preview-heading home-section-heading">
           <h3 id="dictionary-preview-title">
-            <svg class="ph-icon home-section-heading-icon dictionary-preview-title-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M208,24H72A32,32,0,0,0,40,56V224a8,8,0,0,0,8,8H192a8,8,0,0,0,0-16H56a16,16,0,0,1,16-16H208a8,8,0,0,0,8-8V32A8,8,0,0,0,208,24ZM120,40h48v72L148.79,97.6a8,8,0,0,0-9.6,0L120,112Zm80,144H72a31.82,31.82,0,0,0-16,4.29V56A16,16,0,0,1,72,40h32v88a8,8,0,0,0,12.8,6.4L144,114l27.21,20.4A8,8,0,0,0,176,136a8,8,0,0,0,8-8V40h16Z"></path></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="home-section-heading-icon dictionary-preview-title-icon lucide lucide-book-a preview-icon" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="m8 13 4-7 4 7"/><path d="M9.1 11h5.7"/></svg>
             <span>英漢字典ECDICT</span>
           </h3>
           <span class="home-section-subtitle">繁中釋義＋音標IPA／例句</span>
         </div>
         <form class="dict-search-row" id="dictionary-preview-form" role="search">
-          <input
-            class="text-input dict-input"
-            id="dictionary-preview-input"
-            type="search"
-            placeholder="輸入英文單字或片語"
-            autocomplete="off"
-            autocapitalize="none"
-            spellcheck="false"
-            aria-label="輸入要查詢的英文單字或片語"
-          />
+          <div class="dict-input-wrap">
+            <input
+              class="text-input dict-input"
+              id="dictionary-preview-input"
+              type="search"
+              placeholder="輸入英文單字或片語"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-label="輸入要查詢的英文單字或片語"
+            />
+            <button
+              class="dict-input-clear hidden"
+              id="dictionary-preview-input-clear"
+              type="button"
+              aria-label="清除輸入文字"
+              title="清除輸入文字"
+              aria-hidden="true"
+            ><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6L18 18"/><path d="M18 6L6 18"/></svg></button>
+          </div>
           <button class="btn btn-primary btn-search" type="submit" aria-label="查詢" title="查詢"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-search preview-icon lucide-icon" aria-hidden="true"><path d="M11 22H5.5a1 1 0 0 1 0-5h4.501"/><path d="m21 22-1.879-1.878"/><path d="M3 19.5v-15A2.5 2.5 0 0 1 5.5 2H18a1 1 0 0 1 1 1v8"/><circle cx="17" cy="18" r="3"/></svg></button>
           <button class="btn btn-outline btn-clear" id="dictionary-preview-clear" type="button" aria-label="清空" title="清空"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-broom preview-icon" aria-hidden="true"><path d="M13.5 10.5 22 2"/><path d="M14.734 13.841a2 2 0 0 0-.314-2.42L12.58 9.58a2 2 0 0 0-2.421-.314l-7.657 4.461A1 1 0 0 0 2.3 15.3l6.403 6.403a1 1 0 0 0 1.571-.204z"/><path d="m5 18 2-2"/><path d="m7.699 10.7 5.602 5.601"/></svg></button>
         </form>
@@ -3197,10 +3558,13 @@
       </header>
 
       <div class="deck-toolbar">
-        <div class="deck-status-summary" id="deck-status-summary" aria-live="polite">
-          <div class="deck-status-line is-mastered">✅已背熟:0</div>
-          <div class="deck-status-line is-unfamiliar">⚠️未背熟:0</div>
-          <div class="deck-status-line is-unpracticed">👀未練習:0</div>
+        <div class="deck-status-group">
+          <div class="deck-progress-label">進度：</div>
+          <div class="deck-status-summary" id="deck-status-summary" aria-live="polite">
+          <div class="deck-status-line is-mastered"><span class="status-inline"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-mastered"></use></svg><span>已背熟:0</span></span></div>
+          <div class="deck-status-line is-unfamiliar"><span class="status-inline"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unfamiliar"></use></svg><span>未背熟:0</span></span></div>
+          <div class="deck-status-line is-unpracticed"><span class="status-inline"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unpracticed"></use></svg><span>未練習:0</span></span></div>
+          </div>
         </div>
         <div class="deck-tools">
           <button class="btn btn-primary add-card-icon-btn" id="open-add-card-btn" type="button" aria-label="新增卡牌" title="新增卡牌"><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.354 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7.354"/><path d="M15 18h6"/><path d="M18 21v-6"/></svg></button>
@@ -3237,9 +3601,9 @@
             </button>
             <div class="tool-pop filter-pop hidden" id="filter-popover">
               <div class="tool-pop-title">顯示卡牌狀態</div>
-              <label><input type="checkbox" id="deck-filter-mastered" value="mastered" checked /> ✅ 已背熟 <span class="filter-count" id="deck-filter-count-mastered">(0)</span></label>
-              <label><input type="checkbox" id="deck-filter-unfamiliar" value="unfamiliar" checked /> ⚠️ 未背熟 <span class="filter-count" id="deck-filter-count-unfamiliar">(0)</span></label>
-              <label><input type="checkbox" id="deck-filter-unpracticed" value="unpracticed" checked /> 👀 未練習 <span class="filter-count" id="deck-filter-count-unpracticed">(0)</span></label>
+              <label><input type="checkbox" id="deck-filter-mastered" value="mastered" checked /> <span class="status-inline"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-mastered"></use></svg><span>已背熟</span></span> <span class="filter-count" id="deck-filter-count-mastered">(0)</span></label>
+              <label><input type="checkbox" id="deck-filter-unfamiliar" value="unfamiliar" checked /> <span class="status-inline"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unfamiliar"></use></svg><span>未背熟</span></span> <span class="filter-count" id="deck-filter-count-unfamiliar">(0)</span></label>
+              <label><input type="checkbox" id="deck-filter-unpracticed" value="unpracticed" checked /> <span class="status-inline"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unpracticed"></use></svg><span>未練習</span></span> <span class="filter-count" id="deck-filter-count-unpracticed">(0)</span></label>
               <button class="btn btn-quiet btn-small" id="clear-deck-filter-btn" type="button">全部顯示</button>
             </div>
           </div>
@@ -3257,16 +3621,16 @@
 
         <div class="study-stats-bar" aria-label="本輪練習統計">
           <div class="study-stat-box is-unfamiliar" id="study-box-unfamiliar" title="本輪未背熟次數">
-            <span>⚠️</span>
+            <span><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unfamiliar"></use></svg></span>
             <strong id="study-stat-unfamiliar">0</strong>
             <span class="stat-plus-one" id="plus-one-unfamiliar" aria-hidden="true">+1</span>
           </div>
           <div class="study-progress-summary">
-            <div class="study-progress-copy" id="study-heading">進度 <span id="study-progress-text">1 / 1</span></div>
+            <div class="study-progress-copy" id="study-heading"><span id="study-progress-text">1 / 1</span></div>
             <div class="progress-track"><div class="progress-fill" id="study-progress-fill" style="width:0%"></div></div>
           </div>
           <div class="study-stat-box is-mastered" id="study-box-mastered" title="本輪已背熟次數">
-            <span>✅</span>
+            <span><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-mastered"></use></svg></span>
             <strong id="study-stat-mastered">0</strong>
             <span class="stat-plus-one" id="plus-one-mastered" aria-hidden="true">+1</span>
           </div>
@@ -3276,6 +3640,7 @@
           <div class="study-card-shell" id="study-card-shell" role="button" tabindex="0" aria-label="卡牌，點擊翻面；向左滑表示未背熟，向右滑表示已背熟">
             <div class="study-card-inner" id="study-card-inner">
               <div class="study-face study-face-front">
+                <span class="study-card-status-pill" id="study-front-status-pill" aria-hidden="true"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unpracticed"></use></svg></span>
                 <div class="face-label">ENGLISH</div>
                 <div class="face-content" id="study-front-text"></div>
                 <div class="card-front-phonetic hidden" id="study-front-phonetic" aria-label="音標"></div>
@@ -3306,7 +3671,7 @@
             </div>
           </div>
         </div>
-        <p class="study-instructions">← 向左滑：⚠️ 未背熟　｜　向右滑：✅ 已背熟 →</p>
+        <p class="study-instructions">← 向左滑：<span class="status-inline"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unfamiliar"></use></svg><span>未背熟</span></span>　｜　向右滑：<span class="status-inline"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-mastered"></use></svg><span>已背熟</span></span> →</p>
         <div class="study-actions">
           <button class="btn btn-unfamiliar" id="mark-unfamiliar-btn" type="button" aria-label="標示未背熟">
             <svg class="ph-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M216,140v36c0,25.59-8.49,42.85-8.85,43.58A8,8,0,0,1,200,224a7.9,7.9,0,0,1-3.57-.85,8,8,0,0,1-3.58-10.73c.06-.12,7.16-14.81,7.16-36.42V140a12,12,0,0,0-24,0v4a8,8,0,0,1-16,0V124a12,12,0,0,0-24,0v12a8,8,0,0,1-16,0V68a12,12,0,0,0-24,0V176a8,8,0,0,1-14.79,4.23l-18.68-30-.14-.23A12,12,0,1,0,41.6,162L70.89,212A8,8,0,1,1,57.08,220l-29.32-50a28,28,0,0,1,48.41-28.17L80,148V68a28,28,0,0,1,56,0V98.7a28,28,0,0,1,38.65,16.69A28,28,0,0,1,216,140Zm32-92H195.31l18.34-18.34a8,8,0,0,0-11.31-11.32l-32,32a8,8,0,0,0,0,11.32l32,32a8,8,0,0,0,11.31-11.32L195.31,64H248a8,8,0,0,0,0-16Z"></path></svg>
@@ -3461,7 +3826,7 @@
               <label class="form-label" for="card-example-input">英文例句</label>
               <div class="card-example-entry-row">
                 <input class="text-input" id="card-example-input" type="text" maxlength="500" placeholder="輸入一句英文例句" autocomplete="off" />
-                <button class="btn btn-outline card-example-add-btn" id="add-card-example-btn" type="button" aria-label="新增例句" title="新增例句">+</button>
+                <button class="btn btn-outline card-example-add-btn" id="add-card-example-btn" type="button" aria-label="新增例句" title="新增例句"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><path d="M208,112H48a16,16,0,0,0-16,16v24a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V128A16,16,0,0,0,208,112Zm0,40H48V128H208v24Zm0-112H48A16,16,0,0,0,32,56V80A16,16,0,0,0,48,96H208a16,16,0,0,0,16-16V56A16,16,0,0,0,208,40Zm0,40H48V56H208V80ZM160,216a8,8,0,0,1-8,8H136v16a8,8,0,0,1-16,0V224H104a8,8,0,0,1,0-16h16V192a8,8,0,0,1,16,0v16h16A8,8,0,0,1,160,216Z"/></svg></button>
               </div>
               <ol class="card-example-list" id="card-example-list" aria-label="例句列表"></ol>
             </div>
@@ -3481,7 +3846,6 @@
     <section class="modal dict-import-modal" role="dialog" aria-modal="true" aria-labelledby="dict-import-title">
       <div class="modal-title-row">
         <h3 id="dict-import-title"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-up-2 preview-icon lucide-icon" aria-hidden="true"><path d="M12 13V7"/><path d="M18 2h1a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2"/><path d="m9 10 3-3 3 3"/><path d="m9 5 3-3 3 3"/></svg><span>從字典匯入</span></h3>
-        <button class="btn btn-quiet btn-small" id="close-dict-import-btn" type="button" aria-label="關閉">取消</button>
       </div>
       <form class="dict-import-search" id="dict-import-search-form">
         <input class="text-input" id="dict-import-search-input" type="search" placeholder="輸入英文單字或片語" autocomplete="off" autocapitalize="none" spellcheck="false" />
@@ -3502,7 +3866,7 @@
   <!-- Card preview modal -->
   <div class="modal-backdrop hidden" id="card-preview-modal" role="presentation" aria-hidden="true">
     <section class="modal card-preview-modal" role="dialog" aria-modal="true" aria-label="卡牌預覽">
-      <div class="preview-status-row"><span class="status-badge" id="preview-status-badge">👀 尚未練習</span></div>
+      <div class="preview-status-row"><span class="status-badge" id="preview-status-badge"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unpracticed"></use></svg><span>尚未練習</span></span></div>
       <div class="preview-card" id="preview-card">
         <button class="preview-card-flip-control" id="preview-card-flip-btn" type="button" aria-label="卡牌預覽，點擊翻面" aria-pressed="false"></button>
         <div class="preview-card-inner" id="preview-card-inner">
@@ -3590,22 +3954,34 @@
       <div class="filter-list">
         <label class="filter-option unfamiliar" id="filter-row-unfamiliar" for="filter-unfamiliar">
           <input type="checkbox" id="filter-unfamiliar" value="unfamiliar" />
-          <span class="filter-label">⚠️ 未背熟</span><span class="count-chip" id="count-unfamiliar">0</span>
+          <span class="filter-label"><span class="status-inline"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unfamiliar"></use></svg><span>未背熟</span></span></span><span class="count-chip" id="count-unfamiliar">0</span>
         </label>
         <label class="filter-option unpracticed" id="filter-row-unpracticed" for="filter-unpracticed">
           <input type="checkbox" id="filter-unpracticed" value="unpracticed" />
-          <span class="filter-label">👀 未練習</span><span class="count-chip" id="count-unpracticed">0</span>
+          <span class="filter-label"><span class="status-inline"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unpracticed"></use></svg><span>未練習</span></span></span><span class="count-chip" id="count-unpracticed">0</span>
         </label>
         <label class="filter-option mastered" id="filter-row-mastered" for="filter-mastered">
           <input type="checkbox" id="filter-mastered" value="mastered" />
-          <span class="filter-label">✅ 已背熟</span><span class="count-chip" id="count-mastered">0</span>
+          <span class="filter-label"><span class="status-inline"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-mastered"></use></svg><span>已背熟</span></span></span><span class="count-chip" id="count-mastered">0</span>
         </label>
       </div>
-      <p class="rule-note" id="status-rule-note">首次練習：目前所有卡片都是「👀 未練習」，本輪會鎖定這個狀態。</p>
+      <p class="rule-note" id="status-rule-note">首次練習：目前所有卡片都是「<span class="status-inline"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unpracticed"></use></svg><span>未練習</span></span>」，本輪會鎖定這個狀態。</p>
 
       <div class="modal-actions">
         <button class="btn btn-outline" id="cancel-options-btn" type="button">取消</button>
         <button class="btn btn-primary btn-start" id="start-study-btn" type="button">開始正常練習</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Study exit confirmation modal -->
+  <div class="modal-backdrop hidden study-exit-confirm-backdrop" id="study-exit-confirm-modal" role="presentation" aria-hidden="true">
+    <section class="modal study-exit-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="study-exit-confirm-title" aria-describedby="study-exit-confirm-subtitle" tabindex="-1">
+      <h3 id="study-exit-confirm-title">喔你確定要離開練習嗎？</h3>
+      <p class="modal-subtitle" id="study-exit-confirm-subtitle">已練習的卡牌狀態皆已自動儲存</p>
+      <div class="modal-actions study-exit-confirm-actions">
+        <button class="btn btn-danger" id="study-exit-confirm-leave-btn" type="button">確定離開</button>
+        <button class="btn btn-primary" id="study-exit-confirm-continue-btn" type="button">繼續練習</button>
       </div>
     </section>
   </div>
@@ -3674,10 +4050,10 @@
         <button class="btn btn-quiet btn-small" id="close-backup-info-btn" type="button" aria-label="關閉">✕</button>
       </div>
       <ul class="backup-info-list">
-        <li><strong>已登入 Google 帳號：</strong>單字庫會自動同步至你的個人專屬雲端，並支援離線快取，更換手機或電腦都能無縫存取。</li>
-        <li><strong>未登入（本機暫存風險）：</strong>資料僅儲存在當前瀏覽器中；若清除瀏覽器快取與網站資料、使用無痕模式或更換裝置，單字將會永久消失且無法復原。</li>
-        <li><strong>備份：</strong>建議隨時「匯出 JSON 備份檔」作為雙重保險（未登入者務必定期備份）</li>
-        <li><strong>資安說明：</strong>本網站已通過資料隔離與資安測試，若仍有顧慮請勿登入，直接以本機模式搭配備份功能使用即可。</li>
+        <li><strong>已登入 Google 帳號：</strong>資料會自動同步至個人雲端，跨裝置登入即可共用。支援離線修改，恢復連線後會自動同步（若遇版本衝突，依畫面提示選擇即可）。</li>
+        <li><strong>未登入（本機模式）：</strong>資料僅存在目前瀏覽器中。若清除瀏覽資料、關閉無痕視窗或更換裝置，紀錄將會遺失且無法從雲端還原。</li>
+        <li><strong>資料備份：</strong>建議定期「匯出 JSON 備份檔」，尤其在換裝置、切換帳號或大量修改前；更建議未登入使用者善用備份功能。</li>
+        <li><strong>資安說明：</strong>雲端資料採帳號隔離管理並通過資安測試。若有顧慮，可不登入直接使用本機模式搭配 JSON 備份。</li>
       </ul>
       <div class="modal-actions">
         <button class="btn btn-primary" id="dismiss-backup-info-btn" type="button">賀</button>
@@ -3708,6 +4084,15 @@
             <button class="theme-option-btn" type="button" data-theme-choice="retro" aria-pressed="false">
               <span class="theme-swatch theme-swatch-retro" aria-hidden="true"></span>
               <span>復古</span>
+            </button>
+          </div>
+          <div class="experience-setting-row theme-system-setting-row">
+            <div class="experience-setting-copy">
+              <span class="experience-setting-name">使用系統偏好</span>
+              <span class="experience-setting-hint">自動跟隨手機或電腦的深淺色設定</span>
+            </div>
+            <button class="audio-toggle" id="system-theme-toggle" type="button" role="switch" aria-label="使用系統偏好" aria-checked="true">
+              <span class="audio-toggle-thumb" aria-hidden="true"></span>
             </button>
           </div>
         </div>
@@ -3885,13 +4270,42 @@
 
   <div class="modal-backdrop hidden" id="cloud-conflict-modal" role="presentation" aria-hidden="true" style="z-index:1200">
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="cloud-conflict-title">
-      <h3 id="cloud-conflict-title">⚠️ 偵測到多裝置修改衝突</h3>
+      <h3 id="cloud-conflict-title"><span class="status-inline"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unfamiliar"></use></svg><span>偵測到多裝置修改衝突</span></span></h3>
       <p class="modal-subtitle">偵測到其他裝置已更新雲端資料，且目前本機也有尚未上傳的修改。為避免資料遺失，請先下載本機備份，再選擇要保留的版本。</p>
       <p class="modal-subtitle hidden" id="cloud-conflict-update-notice" role="status" aria-live="polite"></p>
       <div class="import-choice">
         <button class="btn btn-primary" id="cloudConflictExportBtn" type="button">下載本機 JSON 備份（推薦先執行）</button>
         <button class="btn btn-outline" id="cloudConflictUseCloudBtn" type="button">採用雲端最新版本（放棄本機修改）</button>
         <button class="btn btn-danger" id="cloudConflictKeepLocalBtn" type="button">保留本機修改並強制覆蓋雲端</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Browser-only guide for adding GraspWord to the home screen. -->
+  <div class="modal-backdrop hidden" id="install-guide-modal" role="presentation" aria-hidden="true">
+    <section class="modal install-guide-modal" role="dialog" aria-modal="true" aria-labelledby="install-guide-title">
+      <h3 id="install-guide-title">將 GraspWord 加入主畫面</h3>
+      <p class="install-guide-intro">加入後就像一般 App 一樣全螢幕開啟，體驗更佳！</p>
+      <div class="install-guide-platforms">
+        <section class="install-guide-platform" aria-labelledby="install-guide-ios-title">
+          <h4 id="install-guide-ios-title"><span class="install-guide-platform-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><path d="M128.23,30A40,40,0,0,1,167,0h1a8,8,0,0,1,0,16h-1a24,24,0,0,0-23.24,18,8,8,0,1,1-15.5-4ZM223.3,169.59a8.07,8.07,0,0,0-2.8-3.4C203.53,154.53,200,134.64,200,120c0-17.67,13.47-33.06,21.5-40.67a8,8,0,0,0,0-11.62C208.82,55.74,187.82,48,168,48a72.23,72.23,0,0,0-40,12.13,71.56,71.56,0,0,0-90.71,9.09A74.63,74.63,0,0,0,16,123.4a127,127,0,0,0,40.14,89.73A39.8,39.8,0,0,0,83.59,224h87.68a39.84,39.84,0,0,0,29.12-12.57,125,125,0,0,0,17.82-24.6C225.23,174,224.33,172,223.3,169.59Z"/></svg></span> iOS（Safari）</h4>
+          <ol>
+            <li><span class="install-guide-step-number">1</span><span>點擊下方工具列的 <strong class="install-guide-inline-emphasis"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><g><path d="M9 6L12 3M12 3L15 6M12 3V13M7.00023 10C6.06835 10 5.60241 10 5.23486 10.1522C4.74481 10.3552 4.35523 10.7448 4.15224 11.2349C4 11.6024 4 12.0681 4 13V17.8C4 18.9201 4 19.4798 4.21799 19.9076C4.40973 20.2839 4.71547 20.5905 5.0918 20.7822C5.5192 21 6.07899 21 7.19691 21H16.8036C17.9215 21 18.4805 21 18.9079 20.7822C19.2842 20.5905 19.5905 20.2839 19.7822 19.9076C20 19.4802 20 18.921 20 17.8031V13C20 12.0681 19.9999 11.6024 19.8477 11.2349C19.6447 10.7448 19.2554 10.3552 18.7654 10.1522C18.3978 10 17.9319 10 17 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></svg></strong> 圖示。</span></li>
+            <li><span class="install-guide-step-number">2</span><span>檢視較多，點選「<strong class="install-guide-inline-emphasis"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><g><path d="M8 12H12M12 12H16M12 12V16M12 12V8M4 16.8002V7.2002C4 6.08009 4 5.51962 4.21799 5.0918C4.40973 4.71547 4.71547 4.40973 5.0918 4.21799C5.51962 4 6.08009 4 7.2002 4H16.8002C17.9203 4 18.4801 4 18.9079 4.21799C19.2842 4.40973 19.5905 4.71547 19.7822 5.0918C20.0002 5.51962 20.0002 6.07967 20.0002 7.19978V16.7998C20.0002 17.9199 20.0002 18.48 19.7822 18.9078C19.5905 19.2841 19.2842 19.5905 18.9079 19.7822C18.4805 20 17.9215 20 16.8036 20H7.19691C6.07899 20 5.5192 20 5.0918 19.7822C4.71547 19.5905 4.40973 19.2842 4.21799 18.9079C4 18.4801 4 17.9203 4 16.8002Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>加入主畫面</strong>」。</span></li>
+            <li><span class="install-guide-step-number">3</span><span>按右上角「<strong>加入</strong>」。</span></li>
+          </ol>
+        </section>
+        <section class="install-guide-platform" aria-labelledby="install-guide-android-title">
+          <h4 id="install-guide-android-title"><span class="install-guide-platform-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><path d="M207.06,80.67c-.74-.74-1.49-1.46-2.24-2.17l24.84-24.84a8,8,0,0,0-11.32-11.32l-26,26a111.43,111.43,0,0,0-128.55.19L37.66,42.34A8,8,0,0,0,26.34,53.66L51.4,78.72A113.38,113.38,0,0,0,16,161.13V184a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V160A111.25,111.25,0,0,0,207.06,80.67ZM92,160a12,12,0,1,1,12-12A12,12,0,0,1,92,160Zm72,0a12,12,0,1,1,12-12A12,12,0,0,1,164,160Z"/></svg></span> Android（Chrome）</h4>
+          <ol>
+            <li><span class="install-guide-step-number">1</span><span>點擊右上角「<strong>⋮</strong>」選單。</span></li>
+            <li><span class="install-guide-step-number">2</span><span>選擇「<strong>安裝應用程式</strong>」或「<strong>加到主畫面</strong>」。</span></li>
+          </ol>
+        </section>
+      </div>
+      <div class="modal-actions install-guide-actions">
+        <button class="btn btn-outline" id="install-guide-never-remind-btn" type="button">不再提醒</button>
+        <button class="btn btn-primary" id="install-guide-dismiss-btn" type="button">我知道了</button>
       </div>
     </section>
   </div>
@@ -3950,10 +4364,20 @@
     const MAX_MIGRATION_BACKUPS = 3;
     let localDataRecoveryNoticeShown = false;
     const THEME_STORAGE_KEY = 'vocab_flashcard_theme_v1';
+    const SYSTEM_THEME_STORAGE_KEY = 'vocab_flashcard_system_theme_v1';
+    let systemThemeEnabled = document.documentElement.dataset.systemTheme === 'true';
+    const systemThemeMediaQuery = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : null;
     const AUDIO_STORAGE_KEY = 'vocab_flashcard_sound_enabled_v1';
     const AUDIO_VOLUME_STORAGE_KEY = 'vocab_flashcard_sound_volume_v1';
     const HAPTIC_STORAGE_KEY = 'vocab_flashcard_haptic_enabled_v1';
     const VALID_STATUSES = new Set(['unpracticed', 'unfamiliar', 'mastered']);
+    const STATUS_ICONS = Object.freeze({
+      mastered: '<svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-mastered"></use></svg>',
+      unfamiliar: '<svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unfamiliar"></use></svg>',
+      unpracticed: '<svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unpracticed"></use></svg>'
+    });
     const MAX_UNDO_HISTORY = 15;
     // POSITIONS contains only labels selectable in the card editor; dictionary-only tags stay out of these menus.
     const POSITIONS = ['n.', 'v.', 'vt.', 'vi.', 'vt. & vi.', 'adj.', 'adv.', 'prep.', 'conj.', 'phr.', 'abbr.', 'pron.', 'interj.', 'art.', 'num.', 'aux.'];
@@ -4028,10 +4452,7 @@
     let pendingImportDecks = null;
     let toastTimer = null;
     let viewTransitionTimer = null;
-    // Folder keeps its Home-return entry; each active study session gets its own locked entry.
-    let hasSubViewHistory = false;
-    let hasStudyHistory = false;
-    let subViewHistoryInitialized = false;
+    // Main-view navigation is button-driven; browser history is not used for app views.
     let pendingMainViewName = null;
     let cardEntranceTimer = null;
     let addCardResetTimer = null;
@@ -4068,12 +4489,6 @@
     let audioEnabled = loadAudioPreference();
     let soundVolume = loadSoundVolume();
     let hapticEnabled = loadHapticPreference();
-    let audioContext = null;
-    let audioOutputCompressor = null;
-    let audioResumePromise = null;
-    let audioPipelinePrimed = false;
-    let audioSessionRouteRefreshPromise = null;
-    let audioSessionRouteRefreshPending = true;
 
     function loadSoundVolume() {
       try {
@@ -4215,171 +4630,504 @@
           console.warn('Unable to save audio preference:', error);
         }
       }
-      if (audioEnabled) unlockAudioContext();
+      if (audioEnabled) AudioEngine.unlock();
       if (persist && audioEnabled && !wasEnabled) playAudioCue('audioTest');
       if (animateOnEnable && audioEnabled && !wasEnabled) {
         playSettingIconShake($('#audio-feedback-state')?.querySelector('svg'));
       }
     }
 
-    function getAudioContext() {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return null;
-      if (!audioContext) {
+    // Shared Web Audio lifecycle manager. UI cues, future word pronunciation,
+    // and other playback paths can all reuse ensureReady()/unlock().
+    const AudioEngine = (() => {
+      const RESUME_TIMEOUT_MS = 1400;
+      let context = null;
+      let outputCompressor = null;
+      let outputCompressorContext = null;
+      let primedContext = null;
+      let resumeAttempt = null;
+      let readinessAttempt = null;
+      let foregroundRecoveryPending = false;
+      let backgroundSuspendAttempt = null;
+      const playbackAdapters = new Set();
+      // Short interface cues must never switch the iOS session to Playback mode.
+
+      function watchContextState(targetContext) {
+        targetContext?.addEventListener?.('statechange', () => {
+          if (targetContext.state !== 'running' && primedContext === targetContext) {
+            primedContext = null;
+          }
+        });
+        return targetContext;
+      }
+
+      function createContext() {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
         try {
-          audioContext = new AudioContextClass({ latencyHint: 'interactive' });
+          return watchContextState(new AudioContextClass({ latencyHint: 'interactive' }));
         } catch (error) {
           try {
-            audioContext = new AudioContextClass();
+            return watchContextState(new AudioContextClass());
           } catch (fallbackError) {
             console.warn('Web Audio API is unavailable:', fallbackError);
             return null;
           }
         }
       }
-      return audioContext;
-    }
 
-    function getAudioOutputNode(context) {
-      if (!context) return null;
-      if (!audioOutputCompressor) {
+      function disposeContext(oldContext) {
+        if (!oldContext) return;
+        if (outputCompressorContext === oldContext) {
+          try { outputCompressor?.disconnect(); } catch (_) {}
+          outputCompressor = null;
+          outputCompressorContext = null;
+        }
+        if (primedContext === oldContext) primedContext = null;
+        if (resumeAttempt?.context === oldContext) resumeAttempt = null;
+        if (backgroundSuspendAttempt?.context === oldContext) backgroundSuspendAttempt = null;
         try {
-          const compressor = context.createDynamicsCompressor();
-          compressor.threshold.value = -6;
-          compressor.knee.value = 12;
-          compressor.ratio.value = 12;
-          compressor.attack.value = 0.003;
-          compressor.release.value = 0.1;
-          compressor.connect(context.destination);
-          audioOutputCompressor = compressor;
+          if (oldContext.state !== 'closed') {
+            const closeResult = oldContext.close();
+            Promise.resolve(closeResult).catch(() => {});
+          }
         } catch (error) {
-          console.warn('Unable to create audio output compressor:', error);
-          return context.destination;
+          console.warn('Unable to release stale AudioContext:', error);
         }
       }
-      return audioOutputCompressor;
-    }
 
-    function refreshIOSAudioSessionRoute() {
-      const audioSession = navigator.audioSession;
-      if (!audioSession) return Promise.resolve(false);
-      if (audioSessionRouteRefreshPromise) return audioSessionRouteRefreshPromise;
-
-      try {
-        // Briefly switch through Playback to refresh a stale iOS output route,
-        // then return to Ambient so short UI cues do not claim media-playback mode.
-        audioSession.type = 'playback';
-        audioSessionRouteRefreshPromise = new Promise(resolve => {
-          setTimeout(() => {
-            try {
-              audioSession.type = 'ambient';
-              resolve(audioSession.type === 'ambient');
-            } catch (error) {
-              console.warn('Unable to restore iOS ambient audio session:', error);
-              resolve(false);
-            } finally {
-              audioSessionRouteRefreshPromise = null;
-            }
-          }, 0);
-        });
-        return audioSessionRouteRefreshPromise;
-      } catch (error) {
-        console.warn('Unable to refresh iOS audio session route:', error);
-        try { audioSession.type = 'ambient'; } catch (_) {}
-        audioSessionRouteRefreshPromise = null;
-        return Promise.resolve(false);
-      }
-    }
-
-    function setAmbientAudioSession(forceRefresh = false) {
-      try {
-        if (!navigator.audioSession) return Promise.resolve(false);
-        if (audioSessionRouteRefreshPromise) return audioSessionRouteRefreshPromise;
-        if (forceRefresh) return refreshIOSAudioSessionRoute();
-        if (navigator.audioSession.type !== 'ambient') {
-          navigator.audioSession.type = 'ambient';
+      function getContext() {
+        if (context?.state === 'closed') {
+          const staleContext = context;
+          context = null;
+          disposeContext(staleContext);
         }
-        return Promise.resolve(true);
-      } catch (error) {
-        // Ignore unsupported or unavailable Audio Session API implementations.
-        return Promise.resolve(false);
+        if (!context) context = createContext();
+        return context;
       }
-    }
 
-    function primeAudioPipeline(context) {
-      if (!context || audioPipelinePrimed) return;
-      try {
-        // A one-sample silent buffer primes the iOS Web Audio output route.
-        const silentBuffer = context.createBuffer(1, 1, context.sampleRate || 22050);
-        const silentSource = context.createBufferSource();
-        silentSource.buffer = silentBuffer;
-        silentSource.connect(context.destination);
-        silentSource.onended = () => {
-          try { silentSource.disconnect(); } catch (_) {}
-        };
-        silentSource.start(0);
-        audioPipelinePrimed = true;
-      } catch (error) {
-        // The silent priming buffer is best-effort; resume is still attempted.
+      function rebuildContext(expectedContext) {
+        // Another recovery attempt may already have replaced this instance.
+        if (expectedContext && context !== expectedContext) return getContext();
+        const staleContext = context;
+        context = null;
+        // Keep the in-flight readiness task as the owner of this recovery;
+        // its context reference is advanced after the replacement is created.
+        disposeContext(staleContext);
+        return getContext();
       }
-    }
 
-    function unlockAudioContext() {
-      if (!audioEnabled) return Promise.resolve(null);
-
-      const shouldRefreshAudioRoute = audioSessionRouteRefreshPending;
-      audioSessionRouteRefreshPending = false;
-      // The category switch starts synchronously; its return to Ambient is queued
-      // for the next task, while resume() is still invoked in this gesture's stack.
-      const routePromise = setAmbientAudioSession(shouldRefreshAudioRoute);
-      const context = getAudioContext();
-      if (!context) return Promise.resolve(null);
-
-      let resumePromise;
-      if (context.state === 'running') {
-        resumePromise = Promise.resolve(context);
-      } else {
-        if (!audioResumePromise) {
-          let resumeResult;
+      function getOutputNode(targetContext) {
+        if (!targetContext) return null;
+        if (outputCompressorContext !== targetContext || !outputCompressor) {
           try {
-            // Invoke resume immediately, before awaiting anything, to preserve iOS
-            // user activation for touch/click gestures.
-            resumeResult = context.resume();
+            if (outputCompressor) outputCompressor.disconnect();
+            const compressor = targetContext.createDynamicsCompressor();
+            compressor.threshold.value = -6;
+            compressor.knee.value = 12;
+            compressor.ratio.value = 12;
+            compressor.attack.value = 0.003;
+            compressor.release.value = 0.1;
+            compressor.connect(targetContext.destination);
+            outputCompressor = compressor;
+            outputCompressorContext = targetContext;
           } catch (error) {
-            console.warn('Unable to resume audio context:', error);
-            return Promise.resolve(null);
+            console.warn('Unable to create audio output compressor:', error);
+            outputCompressor = null;
+            outputCompressorContext = null;
+            return targetContext.destination;
+          }
+        }
+        return outputCompressor;
+      }
+
+      function primeOutput(targetContext) {
+        if (!targetContext || primedContext === targetContext) return;
+        try {
+          // Render one silent Web Audio quantum (rather than a single sample).
+          // Mark it primed only after WebKit has actually completed the source.
+          const silentBuffer = targetContext.createBuffer(1, 128, targetContext.sampleRate || 22050);
+          const silentSource = targetContext.createBufferSource();
+          silentSource.buffer = silentBuffer;
+          silentSource.connect(targetContext.destination);
+          silentSource.onended = () => {
+            try { silentSource.disconnect(); } catch (_) {}
+            if (context === targetContext && targetContext.state === 'running') {
+              primedContext = targetContext;
+            }
+          };
+          silentSource.start(0);
+        } catch (error) {
+          // Best effort: the resume attempt remains useful even if priming fails.
+        }
+      }
+
+      function waitUntilRunning(targetContext, timeoutMs = RESUME_TIMEOUT_MS) {
+        return new Promise(resolve => {
+          const startedAt = Date.now();
+          let timerId = null;
+          const checkState = () => {
+            if (targetContext.state === 'running') {
+              if (timerId !== null) clearTimeout(timerId);
+              resolve(true);
+              return;
+            }
+            if (targetContext.state === 'closed' || Date.now() - startedAt >= timeoutMs) {
+              if (timerId !== null) clearTimeout(timerId);
+              resolve(false);
+              return;
+            }
+            timerId = setTimeout(checkState, 40);
+          };
+          checkState();
+        });
+      }
+
+      function requestResume(targetContext, fromUserGesture = false) {
+        if (!targetContext || targetContext.state === 'closed') return Promise.resolve(false);
+        if (targetContext.state === 'running') return Promise.resolve(true);
+        if (resumeAttempt?.context === targetContext && (!fromUserGesture || resumeAttempt.fromUserGesture)) {
+          return resumeAttempt.promise;
+        }
+
+        let resumeResult;
+        try {
+          // Call resume synchronously, before any await, so a real user gesture
+          // can satisfy iOS Safari's transient user-activation requirement.
+          resumeResult = targetContext.resume();
+        } catch (error) {
+          console.warn('Unable to resume audio context:', error);
+          return Promise.resolve(false);
+        }
+        const stateWaitPromise = waitUntilRunning(targetContext);
+        let timeoutId = null;
+        const resumeTimeoutPromise = new Promise(resolve => {
+          timeoutId = setTimeout(() => resolve(false), RESUME_TIMEOUT_MS);
+        });
+        const resumeCompletionPromise = Promise.resolve(resumeResult).then(() => true).catch(error => {
+          console.warn('AudioContext resume was rejected:', error);
+          return false;
+        });
+        const runningPromise = Promise.race([resumeCompletionPromise, resumeTimeoutPromise])
+          .then(() => targetContext.state === 'running' ? true : stateWaitPromise)
+          .finally(() => {
+            if (timeoutId !== null) clearTimeout(timeoutId);
+          });
+
+        const attempt = {
+          context: targetContext,
+          fromUserGesture,
+          promise: runningPromise
+        };
+        resumeAttempt = attempt;
+        attempt.promise.finally(() => {
+          if (resumeAttempt === attempt) resumeAttempt = null;
+        });
+        return attempt.promise;
+      }
+
+      function setAmbientAudioSession() {
+        try {
+          if (!navigator.audioSession) return Promise.resolve(false);
+          if (navigator.audioSession.type !== 'ambient') navigator.audioSession.type = 'ambient';
+          return Promise.resolve(navigator.audioSession.type === 'ambient');
+        } catch (error) {
+          return Promise.resolve(false);
+        }
+      }
+
+      function suspendForLifecycle(targetContext) {
+        if (!targetContext || targetContext.state === 'closed') return Promise.resolve(false);
+        if (targetContext.state === 'suspended') return Promise.resolve(true);
+        if (backgroundSuspendAttempt?.context === targetContext) {
+          return backgroundSuspendAttempt.promise;
+        }
+
+        let suspendResult;
+        try {
+          // WebKit can report `running` after its underlying audio unit has
+          // stopped. An explicit suspend resets the destination's started flag.
+          suspendResult = targetContext.suspend();
+        } catch (error) {
+          console.warn('Unable to suspend audio context for lifecycle recovery:', error);
+          return Promise.resolve(targetContext.state === 'suspended');
+        }
+
+        const attempt = { context: targetContext, promise: null };
+        attempt.promise = new Promise(resolve => {
+          const startedAt = Date.now();
+          let timerId = null;
+          const checkState = () => {
+            if (targetContext.state === 'suspended') {
+              if (timerId !== null) clearTimeout(timerId);
+              resolve(true);
+              return;
+            }
+            if (targetContext.state === 'closed' || Date.now() - startedAt >= RESUME_TIMEOUT_MS) {
+              if (timerId !== null) clearTimeout(timerId);
+              resolve(targetContext.state === 'suspended');
+              return;
+            }
+            timerId = setTimeout(checkState, 40);
+          };
+          Promise.resolve(suspendResult).catch(error => {
+            console.warn('AudioContext lifecycle suspend was rejected:', error);
+          });
+          checkState();
+        }).finally(() => {
+          if (backgroundSuspendAttempt === attempt) backgroundSuspendAttempt = null;
+        });
+        backgroundSuspendAttempt = attempt;
+        return attempt.promise;
+      }
+
+      function ensureReady({ fromUserGesture = false } = {}) {
+        const routePromise = setAmbientAudioSession();
+
+        let targetContext = getContext();
+        if (!targetContext) return Promise.resolve(null);
+        if (targetContext.state === 'closed') targetContext = rebuildContext(targetContext);
+        if (!targetContext) return Promise.resolve(null);
+        if (targetContext.state === 'running') {
+          // iOS may keep the JS AudioContext in "running" while the hardware
+          // route was dropped in the background. A fresh user gesture must
+          // re-prime the silent output path even when resume() is unnecessary.
+          if (fromUserGesture && primedContext !== targetContext) primeOutput(targetContext);
+          return routePromise.then(() => targetContext.state === 'running' ? targetContext : null);
+        }
+        // Both standard 'suspended' and iOS WebKit's 'interrupted' state are
+        // resumed below; any other non-running state is treated defensively too.
+
+        // A gesture arriving while a non-gesture wake-up is pending must still
+        // invoke resume() in the gesture stack and prime the output immediately.
+        if (readinessAttempt?.context === targetContext) {
+          if (fromUserGesture) {
+            // A foreground-only resume may still be pending. Do not make the
+            // user's gesture wait for that stale attempt: issue and await a
+            // fresh resume synchronously in the gesture event stack.
+            const gestureResume = requestResume(targetContext, true);
+            primeOutput(targetContext);
+            return Promise.all([gestureResume, routePromise]).then(([isReady]) =>
+              isReady && targetContext.state === 'running' ? targetContext : null
+            );
+          }
+          return Promise.all([readinessAttempt.promise, routePromise]).then(([readyContext]) => readyContext);
+        }
+
+        const recover = async () => {
+          const firstResume = requestResume(targetContext, fromUserGesture);
+          if (fromUserGesture) primeOutput(targetContext);
+          const firstReady = await firstResume;
+          if (firstReady && targetContext.state === 'running') return targetContext;
+
+          // Foreground events cannot reliably satisfy iOS user-activation
+          // policy. Keep the existing interrupted context intact and wait for
+          // the next real touch/click, which will retry resume in that gesture.
+          if (!fromUserGesture) {
+            return context === targetContext && targetContext.state === 'running' ? targetContext : null;
           }
 
-          let resumeTimeoutId = null;
-          const resumeAttempt = Promise.resolve(resumeResult)
-            .then(() => context.state === 'running' ? context : null)
-            .catch(error => {
-              console.warn('Unable to resume audio context:', error);
-              return null;
-            });
-          const resumeTimeout = new Promise(resolve => {
-            // Some iOS PWA/WebKit builds leave resume() pending indefinitely.
-            resumeTimeoutId = setTimeout(() => resolve(null), 1200);
-          });
-          audioResumePromise = Promise.race([resumeAttempt, resumeTimeout])
-            .finally(() => {
-              if (resumeTimeoutId !== null) clearTimeout(resumeTimeoutId);
-              audioResumePromise = null;
-            });
-        }
-        resumePromise = audioResumePromise;
+          // Another simultaneous caller may already have replaced this context.
+          if (context !== targetContext) {
+            const currentContext = getContext();
+            if (!currentContext) return null;
+            if (currentContext.state === 'running') return currentContext;
+            targetContext = currentContext;
+          } else {
+            targetContext = rebuildContext(targetContext);
+          }
+          if (readinessAttempt) readinessAttempt.context = targetContext;
+          if (!targetContext || targetContext.state === 'closed') return null;
+
+          // Rebuild once after a failed/ineffective resume (including interrupted
+          // and closed states), and verify running before allowing any sound nodes.
+          const replacementResume = requestResume(targetContext, fromUserGesture);
+          if (fromUserGesture) primeOutput(targetContext);
+          const replacementReady = await replacementResume;
+          return replacementReady && targetContext.state === 'running' ? targetContext : null;
+        };
+
+        const attempt = { context: targetContext, promise: null };
+        attempt.promise = recover().finally(() => {
+          if (readinessAttempt === attempt) readinessAttempt = null;
+        });
+        readinessAttempt = attempt;
+        return Promise.all([attempt.promise, routePromise]).then(([readyContext]) => readyContext);
       }
 
-      // Start the silent sample synchronously in the same user-gesture call stack.
-      primeAudioPipeline(context);
+      function rebuildContextDuringUserGesture() {
+        // Reassert Ambient mode from the trusted gesture before rebuilding.
+        setAmbientAudioSession();
+        // iOS may leave an old context permanently interrupted after app
+        // switching. Recreate it synchronously in the next trusted gesture,
+        // then call resume() before leaving that gesture's call stack.
+        const staleContext = context;
+        context = null;
+        if (readinessAttempt?.context === staleContext) readinessAttempt = null;
+        disposeContext(staleContext);
 
-      return Promise.all([Promise.resolve(resumePromise), Promise.resolve(routePromise)])
-        .then(([resumedContext]) => {
-          if (!resumedContext || resumedContext.state !== 'running') return null;
-          removeAudioUnlockListeners();
-          return resumedContext;
+        const replacement = getContext();
+        if (!replacement) {
+          foregroundRecoveryPending = true;
+          return Promise.resolve(null);
+        }
+
+        const resumePromise = requestResume(replacement, true);
+        primeOutput(replacement);
+        return resumePromise.then(isReady => {
+          const ready = Boolean(isReady && context === replacement && replacement.state === 'running');
+          foregroundRecoveryPending = !ready;
+          if (!ready) primedContext = null;
+          return ready ? replacement : null;
         });
+      }
+
+      function notifyPlaybackAdapters(hookName) {
+        playbackAdapters.forEach(adapter => {
+          const callback = adapter?.[hookName];
+          if (typeof callback !== 'function') return;
+          try {
+            Promise.resolve(callback()).catch(error => {
+              console.warn(`Audio playback adapter ${hookName} hook failed:`, error);
+            });
+          } catch (error) {
+            console.warn(`Audio playback adapter ${hookName} hook failed:`, error);
+          }
+        });
+      }
+
+      function registerPlaybackAdapter(adapter) {
+        if (!adapter || typeof adapter !== 'object') return () => {};
+        playbackAdapters.add(adapter);
+        return () => playbackAdapters.delete(adapter);
+      }
+
+      function unlock() {
+        // Deliberately independent of audioEnabled: hardware unlock is also
+        // needed by future pronunciation/audio playback when UI cues are muted.
+        notifyPlaybackAdapters('unlock');
+        if (!foregroundRecoveryPending) return ensureReady({ fromUserGesture: true });
+
+        const targetContext = getContext();
+        if (!targetContext) return Promise.resolve(null);
+
+        const resumeExistingContext = () => {
+          if (context !== targetContext || targetContext.state === 'closed') {
+            return ensureReady({ fromUserGesture: true }).then(readyContext => {
+              foregroundRecoveryPending = !readyContext;
+              return readyContext;
+            });
+          }
+          // ensureReady calls resume synchronously when the retained context
+          // is suspended, preserving the trusted gesture path on iOS.
+          return ensureReady({ fromUserGesture: true }).then(readyContext => {
+            foregroundRecoveryPending = !readyContext;
+            return readyContext;
+          });
+        };
+
+        if (targetContext.state === 'suspended' || targetContext.state === 'interrupted') {
+          return resumeExistingContext();
+        }
+
+        // If WebKit still reports `running`, make one explicit suspend attempt
+        // before resuming. The hidden/foreground listeners normally complete
+        // this transition before the next user gesture.
+        return suspendForLifecycle(targetContext).then(wasSuspended => {
+          if (wasSuspended) return resumeExistingContext();
+          // Keep the previous rebuild path only as a last-resort fallback when
+          // WebKit refuses to enter `suspended` after the bounded wait.
+          return rebuildContextDuringUserGesture().then(readyContext => {
+            foregroundRecoveryPending = !readyContext;
+            return readyContext;
+          });
+        });
+      }
+
+      function markBackground() {
+        foregroundRecoveryPending = true;
+        primedContext = null;
+        const targetContext = context;
+        if (targetContext && targetContext.state !== 'closed') {
+          // Explicitly suspend before iOS releases the audio unit. This clears
+          // WebKit's stale started flag so the next gesture can restart output.
+          suspendForLifecycle(targetContext);
+        }
+        notifyPlaybackAdapters('onBackground');
+      }
+
+      function onForeground() {
+        foregroundRecoveryPending = true;
+        const targetContext = context;
+        if (targetContext && targetContext.state !== 'closed' && targetContext.state !== 'suspended') {
+          // Some iOS lifecycle paths skip or interrupt the hidden transition.
+          // Suspend here as a non-playing fallback; never auto-resume on focus.
+          suspendForLifecycle(targetContext);
+        }
+        notifyPlaybackAdapters('onForeground');
+        // The first trusted user gesture performs the resume; no silent autoplay
+        // or playback-session transition is triggered by returning to the page.
+        return Promise.resolve(null);
+      }
+
+      function needsUnlock() {
+        return foregroundRecoveryPending || !context || context.state !== 'running' || primedContext !== context;
+      }
+
+      return Object.freeze({
+        ensureReady,
+        unlock,
+        getContext: () => context,
+        getOutputNode,
+        needsUnlock,
+        markBackground,
+        onForeground,
+        registerPlaybackAdapter,
+        setAmbientAudioSession
+      });
+    })();
+
+    // Keep interface sounds in Ambient mode; never activate media Playback mode.
+    void AudioEngine.setAmbientAudioSession();
+
+    // Keep gesture unlock active even when the optional UI sound setting is OFF.
+    const audioUnlockEvents = ['touchstart', 'pointerdown', 'click'];
+    const audioUnlockListenerOptions = { capture: true, passive: true };
+    let audioUnlockListenersInstalled = false;
+    let audioGestureUnlockPending = false;
+
+    function unlockAudioOnUserGesture() {
+      if (!AudioEngine.needsUnlock() || audioGestureUnlockPending) return;
+      audioGestureUnlockPending = true;
+      AudioEngine.unlock().finally(() => {
+        audioGestureUnlockPending = false;
+      });
     }
+
+    function installAudioUnlockListeners() {
+      if (audioUnlockListenersInstalled) return;
+      audioUnlockEvents.forEach(eventName => {
+        document.addEventListener(eventName, unlockAudioOnUserGesture, audioUnlockListenerOptions);
+      });
+      audioUnlockListenersInstalled = true;
+    }
+
+    function recoverAudioAfterForeground() {
+      AudioEngine.onForeground();
+    }
+
+    // Keep the listeners mounted for the page lifetime. This also catches a
+    // later iOS interruption after an earlier successful unlock.
+    installAudioUnlockListeners();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        AudioEngine.markBackground();
+      } else if (document.visibilityState === 'visible') {
+        recoverAudioAfterForeground();
+      }
+    });
+    window.addEventListener('pagehide', () => AudioEngine.markBackground());
+    window.addEventListener('pageshow', recoverAudioAfterForeground);
 
     async function playAudioCue(cue) {
       if (!audioEnabled) return;
@@ -4427,108 +5175,90 @@
       const notes = notesByCue[cue];
       if (!notes) return;
 
-      const scheduleNotes = context => {
-        if (!context || !audioEnabled || context.state !== 'running') return;
-        const outputNode = getAudioOutputNode(context);
-        if (!outputNode) return;
-        const baseTime = context.currentTime + 0.006;
-        notes.forEach(note => {
-          const start = baseTime + note.delay;
-          const end = start + note.duration;
-          const oscillator = context.createOscillator();
-          const gain = context.createGain();
-          oscillator.type = note.type;
-          oscillator.frequency.setValueAtTime(note.frequency, start);
-          if (note.endFrequency) {
-            oscillator.frequency.exponentialRampToValueAtTime(note.endFrequency, end);
-          }
-          gain.gain.setValueAtTime(0.0001, start);
-          gain.gain.linearRampToValueAtTime(note.peak * volumeMultiplier, start + note.attack);
-          gain.gain.exponentialRampToValueAtTime(0.0001, end);
-          oscillator.connect(gain);
-          gain.connect(outputNode);
-          oscillator.onended = () => {
-            try { oscillator.disconnect(); } catch (_) {}
-            try { gain.disconnect(); } catch (_) {}
-          };
-          oscillator.start(start);
-          oscillator.stop(end + 0.012);
-        });
-      };
-
-      const context = getAudioContext();
-      if (!context) return;
-      const routeReadyPromise = setAmbientAudioSession(audioSessionRouteRefreshPending);
-      audioSessionRouteRefreshPending = false;
-      const resumeContextPromise = context.state === 'running'
-        ? Promise.resolve(context)
-        : unlockAudioContext();
-      const [readyContext] = await Promise.all([resumeContextPromise, routeReadyPromise]);
-      if (!readyContext || readyContext.state !== 'running') return;
-      scheduleNotes(readyContext);
-    }
-
-    // Short interface sounds use Ambient mode by default, not media Playback mode.
-    void setAmbientAudioSession(false);
-
-    // Keep the one-time unlock listeners until the AudioContext is truly running,
-    // then install them again whenever the iOS Safari/PWA returns to the foreground.
-    const audioUnlockEvents = ['touchstart', 'pointerdown', 'click', 'keydown'];
-    const audioUnlockListenerOptions = { capture: true, passive: true };
-    let audioUnlockListenersInstalled = false;
-
-    function installAudioUnlockListeners() {
-      if (audioUnlockListenersInstalled) return;
-      audioUnlockEvents.forEach(eventName => {
-        document.addEventListener(eventName, unlockAudioOnFirstGesture, audioUnlockListenerOptions);
+      const context = await AudioEngine.ensureReady();
+      if (!context || !audioEnabled || context.state !== 'running') return;
+      const outputNode = AudioEngine.getOutputNode(context);
+      if (!outputNode) return;
+      const baseTime = context.currentTime + 0.006;
+      notes.forEach(note => {
+        const start = baseTime + note.delay;
+        const end = start + note.duration;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = note.type;
+        oscillator.frequency.setValueAtTime(note.frequency, start);
+        if (note.endFrequency) oscillator.frequency.exponentialRampToValueAtTime(note.endFrequency, end);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(note.peak * volumeMultiplier, start + note.attack);
+        gain.gain.exponentialRampToValueAtTime(0.0001, end);
+        oscillator.connect(gain);
+        gain.connect(outputNode);
+        oscillator.onended = () => {
+          try { oscillator.disconnect(); } catch (_) {}
+          try { gain.disconnect(); } catch (_) {}
+        };
+        oscillator.start(start);
+        oscillator.stop(end + 0.012);
       });
-      audioUnlockListenersInstalled = true;
     }
 
-    function removeAudioUnlockListeners() {
-      if (!audioUnlockListenersInstalled) return;
-      audioUnlockEvents.forEach(eventName => {
-        document.removeEventListener(eventName, unlockAudioOnFirstGesture, audioUnlockListenerOptions);
+    function updateSystemThemeSettingUI() {
+      const toggle = $('#system-theme-toggle');
+      if (toggle) toggle.setAttribute('aria-checked', String(systemThemeEnabled));
+      $$('[data-theme-choice]').forEach(button => {
+        button.disabled = systemThemeEnabled;
+        if (systemThemeEnabled) {
+          button.setAttribute('aria-pressed', 'false');
+          button.classList.remove('is-active');
+        }
       });
-      audioUnlockListenersInstalled = false;
     }
 
-    function unlockAudioOnFirstGesture() {
-      if (!audioEnabled) return;
-      // unlockAudioContext() calls resume() immediately within this gesture.
-      unlockAudioContext();
-    }
-
-    function recoverAudioAfterForeground() {
-      audioSessionRouteRefreshPending = false;
-      installAudioUnlockListeners();
-      // Refresh the native output category even if AudioContext still reports running.
-      setAmbientAudioSession(true);
-    }
-
-    installAudioUnlockListeners();
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        audioSessionRouteRefreshPending = true;
-        return;
+    function getSystemPreferredTheme() {
+      try {
+        // Re-query on demand: iOS Safari/PWA can update the OS appearance while
+        // the page is suspended, before the original MediaQueryList fires change.
+        const currentPreference = typeof window.matchMedia === 'function'
+          ? window.matchMedia('(prefers-color-scheme: dark)')
+          : systemThemeMediaQuery;
+        return currentPreference?.matches ? 'dark' : 'light';
+      } catch (error) {
+        console.warn('Unable to read system appearance preference:', error);
+        return systemThemeMediaQuery?.matches ? 'dark' : 'light';
       }
-      if (document.visibilityState === 'visible') recoverAudioAfterForeground();
-    });
-    window.addEventListener('pageshow', recoverAudioAfterForeground);
+    }
+
+    function syncSystemThemeFromOS(eventMatches) {
+      if (!systemThemeEnabled) return;
+      const preferredTheme = typeof eventMatches === 'boolean'
+        ? (eventMatches ? 'dark' : 'light')
+        : getSystemPreferredTheme();
+      if (document.documentElement.dataset.theme !== preferredTheme) {
+        setAppTheme(preferredTheme, false);
+      }
+    }
 
     function setAppTheme(theme, persist = true) {
       const selectedTheme = ['light', 'dark', 'retro'].includes(theme) ? theme : 'light';
       const previousTheme = document.documentElement.dataset.theme || 'light';
+      if (persist) {
+        systemThemeEnabled = false;
+        document.documentElement.dataset.systemTheme = 'false';
+      }
       document.documentElement.dataset.theme = selectedTheme;
       const themeColor = { light: '#f4f6f9', dark: '#202a36', retro: '#f4ecd8' }[selectedTheme];
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor);
       $$('[data-theme-choice]').forEach(button => {
-        const isActive = button.dataset.themeChoice === selectedTheme;
+        const isActive = !systemThemeEnabled && button.dataset.themeChoice === selectedTheme;
+        button.disabled = systemThemeEnabled;
         button.setAttribute('aria-pressed', String(isActive));
         button.classList.toggle('is-active', isActive);
       });
+      const systemThemeToggle = $('#system-theme-toggle');
+      if (systemThemeToggle) systemThemeToggle.setAttribute('aria-checked', String(systemThemeEnabled));
       if (persist) {
         try {
+          localStorage.setItem(SYSTEM_THEME_STORAGE_KEY, 'false');
           localStorage.setItem(THEME_STORAGE_KEY, selectedTheme);
         } catch (error) {
           console.warn('Unable to save appearance theme:', error);
@@ -4540,6 +5270,25 @@
       }
     }
 
+    function setSystemThemePreference(enabled) {
+      const currentTheme = document.documentElement.dataset.theme || 'light';
+      systemThemeEnabled = Boolean(enabled);
+      document.documentElement.dataset.systemTheme = String(systemThemeEnabled);
+      try {
+        localStorage.setItem(SYSTEM_THEME_STORAGE_KEY, String(systemThemeEnabled));
+      } catch (error) {
+        console.warn('Unable to save system theme preference:', error);
+      }
+      if (systemThemeEnabled) {
+        setAppTheme(getSystemPreferredTheme(), false);
+      } else {
+        // Keep the currently displayed light/dark theme; do not flash or jump colors.
+        setAppTheme(currentTheme, true);
+      }
+      updateSystemThemeSettingUI();
+    }
+
+    window.vocabAudioEngine = AudioEngine;
     window.vocabPlayAudioCue = playAudioCue;
 
     function makeId() {
@@ -6718,20 +7467,25 @@
     }
 
     function statusLabel(status) {
-      return ({ unpracticed: '👀 尚未練習', unfamiliar: '⚠️ 未背熟', mastered: '✅ 已背熟' })[status] || '👀 尚未練習';
+      return ({ unpracticed: '尚未練習', unfamiliar: '未背熟', mastered: '已背熟' })[status] || '尚未練習';
     }
 
     function statusIcon(status) {
-      return ({ unpracticed: '👀', unfamiliar: '⚠️', mastered: '✅' })[status] || '👀';
+      return STATUS_ICONS[status] || STATUS_ICONS.unpracticed;
+    }
+
+    function statusInline(status, label) {
+      return `<span class="status-inline">${statusIcon(status)}<span>${label}</span></span>`;
     }
 
     function statusClass(status) {
       return ({ unpracticed: 'status-unpracticed', unfamiliar: 'status-unfamiliar', mastered: 'status-mastered' })[status] || 'status-unpracticed';
     }
 
-    function showToast(message) {
+    function showToast(message, allowHtml = false) {
       const toast = $('#toast');
-      toast.textContent = message;
+      if (allowHtml) toast.innerHTML = message;
+      else toast.textContent = message;
       toast.classList.add('show');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
@@ -6747,28 +7501,6 @@
       modal.classList.add('modal-shake');
     }
 
-    function initializeSubviewHistory() {
-      if (subViewHistoryInitialized) return;
-      subViewHistoryInitialized = true;
-      hasSubViewHistory = false;
-      hasStudyHistory = false;
-      try {
-        // No URL argument: keeps the current path unchanged and remains file:// friendly.
-        window.history.replaceState({ view: 'home' }, '');
-      } catch (error) {
-        // History API can be unavailable in restricted embedded contexts; in that case
-        // the in-app return button safely falls back to the normal view transition.
-        hasSubViewHistory = false;
-        console.warn('Subview history initialization unavailable:', error);
-      }
-    }
-
-    if (document.readyState === 'complete') {
-      initializeSubviewHistory();
-    } else {
-      document.addEventListener('DOMContentLoaded', initializeSubviewHistory, { once: true });
-    }
-
     function getActiveMainViewName() {
       return ['home', 'folder', 'study'].find(name => {
         const view = $('#view-' + name);
@@ -6778,131 +7510,19 @@
 
     function returnHomeFromSubview() {
       const activeView = pendingMainViewName || getActiveMainViewName();
-      // System Back is intentionally supported only by the folder screen.
-      // Study mode keeps its existing in-app exit controls to protect session progress.
+      // Returning from the folder is intentionally button-only.
+      // Study mode keeps its own in-app exit controls to protect session progress.
       if (activeView !== 'folder') return;
 
       resetDeckTitleEditor();
       closeToolPopovers();
       playAudioCue('panelClose');
       currentDeckId = null;
-      renderHome();
-      showView('home', { skipSubviewHistory: true });
+      refreshHomeAfterSubviewReturn();
+      showView('home', { immediate: true });
     }
 
-    function hasVisibleModalBackdrop() {
-      return Array.from(document.querySelectorAll('.modal-backdrop'))
-        .some(backdrop => !backdrop.classList.contains('hidden'));
-    }
-
-    function restoreSubviewHistoryAfterBlockedBack() {
-      try {
-        // Restore the folder layer consumed while a folder modal is open.
-        // No URL argument is used, so this remains compatible with file:// launches.
-        window.history.pushState({ view: 'subview' }, '');
-        hasSubViewHistory = true;
-      } catch (error) {
-        hasSubViewHistory = false;
-        console.warn('Subview history restore unavailable:', error);
-      }
-    }
-
-    function restoreStudyHistoryAfterBlockedBack() {
-      try {
-        // Keep both normal and devil-training sessions on a dedicated locked history entry.
-        window.history.pushState({ view: 'study' }, '');
-        hasStudyHistory = true;
-      } catch (error) {
-        hasStudyHistory = false;
-        console.warn('Study history restore unavailable:', error);
-      }
-    }
-
-    const studyEdgeButtonTouches = new Map();
-
-    // Block every left-edge touch while study is visible; restore deliberate button taps manually.
-    document.addEventListener('touchstart', event => {
-      const studyView = $('#view-study');
-      if (!studyView || studyView.classList.contains('hidden')) {
-        studyEdgeButtonTouches.clear();
-        return;
-      }
-
-      const edgeTouches = Array.from(event.changedTouches).filter(touch => touch.clientX <= 48);
-      if (!edgeTouches.length) return;
-
-      event.preventDefault();
-
-      const target = event.target instanceof Element ? event.target : event.target?.parentElement;
-      const button = target?.closest('button, [role="button"]');
-      if (!button) return;
-
-      edgeTouches.forEach(touch => {
-        studyEdgeButtonTouches.set(touch.identifier, {
-          button,
-          startX: touch.clientX,
-          startY: touch.clientY
-        });
-      });
-    }, { passive: false, capture: true });
-
-    document.addEventListener('touchend', event => {
-      const studyView = $('#view-study');
-      if (!studyView || studyView.classList.contains('hidden')) {
-        studyEdgeButtonTouches.clear();
-        return;
-      }
-
-      Array.from(event.changedTouches).forEach(touch => {
-        const candidate = studyEdgeButtonTouches.get(touch.identifier);
-        if (!candidate) return;
-        studyEdgeButtonTouches.delete(touch.identifier);
-
-        const movement = Math.hypot(touch.clientX - candidate.startX, touch.clientY - candidate.startY);
-        if (movement < 10 && candidate.button.isConnected && !candidate.button.disabled
-          && candidate.button.getAttribute('aria-disabled') !== 'true') {
-          candidate.button.click();
-          // A multi-touch start must never synthesize more than one click on the same button.
-          for (const [identifier, activeCandidate] of studyEdgeButtonTouches) {
-            if (activeCandidate.button === candidate.button) studyEdgeButtonTouches.delete(identifier);
-          }
-        }
-      });
-    }, { passive: true, capture: true });
-
-    document.addEventListener('touchcancel', event => {
-      Array.from(event.changedTouches).forEach(touch => {
-        studyEdgeButtonTouches.delete(touch.identifier);
-      });
-    }, { passive: true, capture: true });
-
-    window.addEventListener('popstate', () => {
-      const studyView = $('#view-study');
-      const studyViewVisible = Boolean(studyView && !studyView.classList.contains('hidden'));
-
-      // This is deliberately the first route check: while study is visible, never
-      // run the folder/Home return logic, regardless of normal/devil training mode.
-      if (studyViewVisible || pendingMainViewName === 'study') {
-        restoreStudyHistoryAfterBlockedBack();
-        return;
-      }
-
-      const activeView = pendingMainViewName || getActiveMainViewName();
-      const modalIsOpen = hasVisibleModalBackdrop();
-
-      // An open folder modal remains controlled by its own close button.
-      if (activeView === 'folder' && modalIsOpen) {
-        restoreSubviewHistoryAfterBlockedBack();
-        return;
-      }
-
-      hasSubViewHistory = false;
-      if (activeView === 'folder') {
-        // Also cancel a not-yet-finished folder transition (e.g. Back during the
-        // 105ms enter delay). Modal open states are handled above and remain untouched.
-        returnHomeFromSubview();
-      }
-    });
+    let installGuideModal = null;
 
     function showView(viewName, options = {}) {
       const target = $('#view-' + viewName);
@@ -6910,94 +7530,58 @@
       const views = ['home', 'folder', 'study'].map(name => $('#view-' + name));
       const current = views.find(view => !view.classList.contains('hidden'));
       if (current === target) {
-        if (pendingMainViewName && pendingMainViewName !== viewName) {
+        if (options.immediate || (pendingMainViewName && pendingMainViewName !== viewName)) {
           if (viewTransitionTimer) clearTimeout(viewTransitionTimer);
+          viewTransitionTimer = null;
           views.forEach(view => view.classList.remove('view-enter', 'view-leave'));
           pendingMainViewName = null;
           const studyViewActive = target.id === 'view-study';
+          const folderViewActive = target.id === 'view-folder';
           document.documentElement.classList.toggle('is-study-view-active', studyViewActive);
           document.body.classList.toggle('is-study-view-active', studyViewActive);
+          document.documentElement.classList.toggle('is-folder-view-active', folderViewActive);
+          document.body.classList.toggle('is-folder-view-active', folderViewActive);
+          document.querySelector('.app-shell')?.classList.toggle('is-folder-view-active', folderViewActive);
         }
         return;
       }
 
-      const currentViewName = current?.id.replace('view-', '') || 'home';
-      if (!options.skipSubviewHistory) {
-        if (viewName === 'folder' && currentViewName === 'home') {
-          // Only Home → Folder creates the one in-app Back entry.
-          try {
-            if (!hasSubViewHistory) {
-              window.history.pushState({ view: 'subview' }, '');
-              hasSubViewHistory = true;
-            } else {
-              window.history.replaceState({ view: 'subview' }, '');
-            }
-          } catch (error) {
-            hasSubViewHistory = false;
-            console.warn('Subview history navigation unavailable:', error);
-          }
-        } else if (viewName === 'home' && currentViewName === 'folder' && hasSubViewHistory) {
-          // The folder's own Back button and browser Back share the same popstate flow.
-          window.history.back();
-          return;
-        } else if (viewName === 'study' && currentViewName !== 'study') {
-          // Normal practice and devil training share the same dedicated study entry.
-          try {
-            if (hasStudyHistory) window.history.replaceState({ view: 'study' }, '');
-            else window.history.pushState({ view: 'study' }, '');
-            hasStudyHistory = true;
-          } catch (error) {
-            hasStudyHistory = false;
-            console.warn('Study history navigation unavailable:', error);
-          }
-        } else if (viewName === 'home' && currentViewName === 'study' && hasSubViewHistory) {
-          // Explicit app navigation out of study mode is not browser Back.
-          try {
-            window.history.replaceState({ view: 'home' }, '');
-          } catch (error) {
-            console.warn('Subview history cleanup unavailable:', error);
-          }
-          hasSubViewHistory = false;
-        }
-      }
-
       if (viewTransitionTimer) clearTimeout(viewTransitionTimer);
+      viewTransitionTimer = null;
       pendingMainViewName = viewName;
       views.forEach(view => view.classList.remove('view-enter', 'view-leave'));
       const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      if (current && !reducedMotion) current.classList.add('view-leave');
+      const immediate = options.immediate === true;
+      if (current && !reducedMotion && !immediate) current.classList.add('view-leave');
 
       const switchView = () => {
+        viewTransitionTimer = null;
         views.forEach(view => {
           view.classList.toggle('hidden', view !== target);
           view.classList.remove('view-leave', 'view-enter');
         });
         pendingMainViewName = null;
         const studyViewActive = target.id === 'view-study';
+        const folderViewActive = target.id === 'view-folder';
         document.documentElement.classList.toggle('is-study-view-active', studyViewActive);
         document.body.classList.toggle('is-study-view-active', studyViewActive);
+        document.documentElement.classList.toggle('is-folder-view-active', folderViewActive);
+        document.body.classList.toggle('is-folder-view-active', folderViewActive);
+        document.querySelector('.app-shell')?.classList.toggle('is-folder-view-active', folderViewActive);
 
-        // Once the study view is actually hidden, turn its temporary history entry
-        // into the deck entry. This keeps the deck's single Back-to-Home behavior.
-        if (currentViewName === 'study' && viewName !== 'study') {
-          try {
-            window.history.replaceState({ view: viewName === 'folder' ? 'deck' : viewName }, '');
-            hasStudyHistory = false;
-          } catch (error) {
-            console.warn('Study history cleanup unavailable:', error);
-          }
-        }
-
-        if (!reducedMotion) {
+        if (!reducedMotion && !immediate) {
           void target.offsetWidth;
           target.classList.add('view-enter');
-          viewTransitionTimer = setTimeout(() => target.classList.remove('view-enter'), 260);
+          viewTransitionTimer = setTimeout(() => {
+            target.classList.remove('view-enter');
+            viewTransitionTimer = null;
+          }, 260);
         }
         // The study view may have been hidden during its 105ms transition delay.
         // Schedule measurement only after switchView has removed .hidden.
         if (viewName === 'study') scheduleVisibleCardFrontTextFit();
       };
-      if (current && !reducedMotion) viewTransitionTimer = setTimeout(switchView, 105);
+      if (current && !reducedMotion && !immediate) viewTransitionTimer = setTimeout(switchView, 105);
       else switchView();
     }
 
@@ -7179,8 +7763,14 @@
           case 'study-options-modal':
             closeStudyOptions();
             break;
+          case 'study-exit-confirm-modal':
+            closeStudyExitConfirm();
+            break;
           case 'import-choice-modal':
             closeImportModal();
+            break;
+          case 'install-guide-modal':
+            closeInstallGuideModal();
             break;
           case 'card-preview-modal':
             closeCardPreview();
@@ -7285,6 +7875,54 @@
       }, 170);
       modalCloseTimers.set(backdrop, timer);
     }
+
+    function closeInstallGuideModal() {
+      if (!installGuideModal || installGuideModal.classList.contains('hidden')) return;
+      closeModal(installGuideModal);
+    }
+
+    function showInstallGuideModal() {
+      if (!installGuideModal) return;
+
+      const isStandalone = Boolean(
+        window.matchMedia?.('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true ||
+        document.referrer.includes('android-app://')
+      );
+      if (isStandalone) return;
+
+      try {
+        if (localStorage.getItem('graspword_hide_install_guide') === 'true') return;
+      } catch (error) {
+        console.warn('Install guide preference could not be read:', error);
+      }
+
+      const priorityModalOpen = ['cloud-conflict-modal', 'cloud-migration-modal']
+        .some(id => {
+          const modal = document.getElementById(id);
+          return modal && !modal.classList.contains('hidden');
+        });
+      if (priorityModalOpen || ModalFocusManager.hasOpenModal()) return;
+
+      openModal(installGuideModal, { focusDialog: true });
+    }
+
+    installGuideModal = document.getElementById('install-guide-modal');
+    document.getElementById('install-guide-never-remind-btn')?.addEventListener('click', () => {
+      try {
+        localStorage.setItem('graspword_hide_install_guide', 'true');
+      } catch (error) {
+        console.warn('Install guide preference could not be saved:', error);
+      }
+      closeInstallGuideModal();
+    });
+    document.getElementById('install-guide-dismiss-btn')?.addEventListener('click', () => {
+      closeInstallGuideModal();
+    });
+
+    const scheduleInstallGuide = () => window.setTimeout(showInstallGuideModal, 800);
+    if (document.readyState === 'complete') scheduleInstallGuide();
+    else window.addEventListener('load', scheduleInstallGuide, { once: true });
 
     function parseDictionaryMeaningLine(line) {
       const raw = String(line ?? '').trim();
@@ -7475,6 +8113,7 @@
       }
       const copyButton = $('#preview-word-copy-btn');
       copyButton?.classList.remove('is-copied');
+      if (copyButton && document.activeElement === copyButton) copyButton.blur();
       copyButton?.setAttribute('aria-label', '複製單字');
       if (copyButton) copyButton.title = '複製單字';
 
@@ -7573,6 +8212,7 @@
         return;
       }
 
+      playAudioCue('pop');
       showToast(`已複製：${word}`);
       // The user may close the modal while an asynchronous clipboard request is pending.
       // In that case, do not revive the success icon after the preview has closed/switched.
@@ -7711,7 +8351,7 @@
       renderCardExamplesList($('#preview-card-examples-list'), card);
       const badge = $('#preview-status-badge');
       badge.className = `status-badge ${statusClass(card.status)}`;
-      badge.textContent = statusLabel(card.status);
+      badge.innerHTML = `${statusIcon(card.status)}<span>${statusLabel(card.status)}</span>`;
       $('#preview-card-inner').classList.remove('is-flipped');
       setPreviewFrontFaceInactive(false);
       $('#preview-card-flip-btn').setAttribute('aria-label', '卡牌預覽，點擊翻面');
@@ -8208,10 +8848,59 @@
       syncFilterToggleIcon(which === 'filter' && willOpen);
     }
 
+    function refreshHomeAfterSubviewReturn() {
+      const list = $('#folder-list');
+      const iconButtons = Array.from(list.querySelectorAll('[data-emoji-picker]'));
+      if (!decks.length || iconButtons.length !== decks.length) {
+        renderHome();
+        return;
+      }
+
+      const buttonsByDeckId = new Map(iconButtons.map(button => [button.dataset.emojiPicker, button]));
+      const entries = decks.map(deck => {
+        const iconButton = buttonsByDeckId.get(String(deck.id));
+        const item = iconButton?.closest('.folder-item');
+        return {
+          deck,
+          iconButton,
+          item,
+          name: item?.querySelector('.folder-name'),
+          meta: item?.querySelector('.folder-meta'),
+          openArea: item?.querySelector('[data-open-folder]')
+        };
+      });
+
+      // If the deck collection changed while its view was open, use the full renderer
+      // so additions/removals keep the Home list structure correct.
+      if (entries.some(entry => !entry.iconButton || !entry.name || !entry.meta || !entry.openArea)) {
+        renderHome();
+        return;
+      }
+
+      $('#folder-count-label').textContent = `${decks.length} 個卡牌庫`;
+      const masteredTotal = decks.reduce((total, deck) => total + getCounts(deck).mastered, 0);
+      $('#home-mastery-copy').innerHTML = masteredTotal === 0
+        ? '還沒開始背單字喔 搞啥？'
+        : `已經背熟 <strong id="home-mastered-count">${masteredTotal}</strong> 個單字，猛哥！`;
+
+      entries.forEach(({ deck, iconButton, name, meta, openArea }) => {
+        const counts = getCounts(deck);
+        iconButton.textContent = deck.emoji || '📚';
+        iconButton.setAttribute('aria-label', `更換 ${deck.name} 的圖示`);
+        iconButton.title = `點擊更換圖示`;
+        name.textContent = deck.name;
+        meta.textContent = `${counts.total} 張卡牌 ・ 已背熟 ${counts.mastered} 張`;
+        openArea.setAttribute('aria-label', `開啟卡牌庫 ${deck.name}`);
+      });
+      window.dispatchEvent(new CustomEvent('vocab-decks-changed'));
+    }
+
     function renderHome(animateDeckId = null) {
       $('#folder-count-label').textContent = `${decks.length} 個卡牌庫`;
       const masteredTotal = decks.reduce((total, deck) => total + getCounts(deck).mastered, 0);
-      $('#home-mastery-copy').innerHTML = `已經背熟 <strong id="home-mastered-count">${masteredTotal}</strong> 個單字，${masteredTotal === 0 ? '嫩！' : '猛哥！'}`;
+      $('#home-mastery-copy').innerHTML = masteredTotal === 0
+        ? '還沒開始背單字喔 搞啥？'
+        : `已經背熟 <strong id="home-mastered-count">${masteredTotal}</strong> 個單字，猛哥！`;
       const list = $('#folder-list');
       if (!decks.length) {
         list.innerHTML = `
@@ -8312,9 +9001,9 @@
       const visibleCards = getVisibleCards(deck);
       $('#folder-title').textContent = deck.name;
       $('#deck-status-summary').innerHTML = `
-        <div class="deck-status-line is-mastered">✅已背熟:${counts.mastered}</div>
-        <div class="deck-status-line is-unfamiliar">⚠️未背熟:${counts.unfamiliar}</div>
-        <div class="deck-status-line is-unpracticed">👀未練習:${counts.unpracticed}</div>`;
+        <div class="deck-status-line is-mastered">${statusInline('mastered', `已背熟:${counts.mastered}`)}</div>
+        <div class="deck-status-line is-unfamiliar">${statusInline('unfamiliar', `未背熟:${counts.unfamiliar}`)}</div>
+        <div class="deck-status-line is-unpracticed">${statusInline('unpracticed', `未練習:${counts.unpracticed}`)}</div>`;
       ['mastered', 'unfamiliar', 'unpracticed'].forEach(status => {
         const countLabel = $('#deck-filter-count-' + status);
         if (countLabel) countLabel.textContent = `(${counts[status]})`;
@@ -8341,6 +9030,7 @@
         <article class="vocab-item${card.id === animateCardId ? ' item-enter' : ''}" data-preview-card="${escapeHtml(card.id)}" role="button" tabindex="0" aria-label="預覽單字卡 ${escapeHtml(card.front)}，點擊開啟正反面預覽">
           <div class="vocab-copy">
             <div class="vocab-front">${escapeHtml(card.front)}</div>
+            ${String(card.phonetic ?? '').trim() ? `<div class="vocab-phonetic" aria-label="音標">${escapeHtml(String(card.phonetic).trim())}</div>` : ''}
             <div class="vocab-back meaning-list">${meaningMarkup(card)}</div>
           </div>
           <div class="vocab-side">
@@ -8421,18 +9111,16 @@
       const description = $('#mode-description');
       description.classList.remove('mode-enter');
       if (animate) void description.offsetWidth;
-      description.textContent = sessionMode === 'devil'
-        ? '刷到選定的卡片全部標示為「✅ 已背熟」才結束訓練，可中途離開。'
+      description.innerHTML = sessionMode === 'devil'
+        ? `刷到選定的卡片全部標示為「${statusInline('mastered', '已背熟')}」才結束訓練，可中途離開。`
         : '選定的卡片各翻閱並判定一次，即進入結算。';
       if (animate) requestAnimationFrame(() => description.classList.add('mode-enter'));
 
       const up = $('#filter-unpracticed');
       const mastered = $('#filter-mastered');
       const unfamiliar = $('#filter-unfamiliar');
-      const lockIconSvg = '<svg class="ph-icon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Zm-68-56a12,12,0,1,1-12-12A12,12,0,0,1,140,152Z"></path></svg>';
-      $('#filter-row-unfamiliar .filter-label').innerHTML = sessionMode === 'devil'
-        ? `<span>⚠️ 未背熟</span>${lockIconSvg}`
-        : '⚠️ 未背熟';
+      const lockIconSvg = '<svg class="filter-lock-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Zm-68-56a12,12,0,1,1-12-12A12,12,0,0,1,140,152Z"></path></svg>';
+      $('#filter-row-unfamiliar .filter-label').innerHTML = statusInline('unfamiliar', '未背熟');
       const firstTime = counts.mastered === 0 && counts.unfamiliar === 0;
       const note = $('#status-rule-note');
 
@@ -8442,13 +9130,13 @@
           mastered.checked = false;
           unfamiliar.checked = false;
           up.disabled = mastered.disabled = unfamiliar.disabled = true;
-          note.textContent = '首次練習：目前所有卡片都是「👀 未練習」，已鎖定這個狀態，避免選到尚不存在的熟練度。';
+          note.innerHTML = `首次練習：目前所有卡片都是「${statusInline('unpracticed', '未練習')}」，已鎖定這個狀態，避免選到尚不存在的熟練度。`;
         } else {
           up.checked = counts.unpracticed > 0;
           unfamiliar.checked = counts.unfamiliar > 0;
           mastered.checked = counts.unpracticed === 0 && counts.unfamiliar === 0 && counts.mastered > 0;
           up.disabled = mastered.disabled = unfamiliar.disabled = false;
-          note.textContent = '可自由勾選任意狀態。抽卡時會優先安排「⚠️ 未背熟」，再由其他已勾選狀態補足張數。';
+          note.innerHTML = `可自由勾選任意狀態。抽卡時會優先安排「${statusInline('unfamiliar', '未背熟')}」，再由其他已勾選狀態補足張數。`;
         }
         $('#start-study-btn').className = 'btn btn-primary btn-start';
         $('#start-study-btn').textContent = '開始正常練習';
@@ -8460,19 +9148,36 @@
         up.disabled = false;
         mastered.checked = false;
         mastered.disabled = true;
-        note.textContent = '魔鬼訓練已自動鎖定「⚠️ 未背熟」，可勾選「👀 未練習」。';
+        note.innerHTML = `魔鬼訓練已自動鎖定「${statusInline('unfamiliar', '未背熟')}」，可勾選「${statusInline('unpracticed', '未練習')}」。`;
         $('#start-study-btn').className = 'btn btn-devil btn-start';
         $('#start-study-btn').textContent = '開始魔鬼訓練';
         $('#filter-row-unfamiliar').classList.toggle('is-required', true);
       }
 
+      const systemLockedRows = new Set(
+        sessionMode === 'devil'
+          ? ['filter-row-unfamiliar']
+          : (firstTime ? ['filter-row-unpracticed'] : [])
+      );
       [
         ['filter-row-unfamiliar', unfamiliar],
         ['filter-row-unpracticed', up],
         ['filter-row-mastered', mastered]
       ].forEach(([rowId, input]) => {
         const row = $('#' + rowId);
+        const systemLocked = systemLockedRows.has(rowId);
         row.classList.toggle('is-locked', input.disabled);
+        row.classList.toggle('is-system-locked', systemLocked);
+        let lockSlot = row.querySelector('.filter-lock-slot');
+        if (systemLocked && !lockSlot) {
+          lockSlot = document.createElement('span');
+          lockSlot.className = 'filter-lock-slot';
+          lockSlot.setAttribute('aria-hidden', 'true');
+          lockSlot.innerHTML = lockIconSvg;
+          row.insertBefore(lockSlot, input);
+        } else if (!systemLocked && lockSlot) {
+          lockSlot.remove();
+        }
       });
 
       if (animate) {
@@ -8496,6 +9201,26 @@
 
     function closeStudyOptions() {
       closeModal($('#study-options-modal'));
+    }
+
+    function openStudyExitConfirm() {
+      const backdrop = $('#study-exit-confirm-modal');
+      if (!backdrop || !$('#study-done').classList.contains('hidden')) return;
+      openModal(backdrop, { focusDialog:true });
+    }
+
+    function closeStudyExitConfirm() {
+      const backdrop = $('#study-exit-confirm-modal');
+      if (!backdrop || backdrop.classList.contains('hidden')) return;
+      closeModal(backdrop);
+    }
+
+    function exitStudyToFolder() {
+      closeStudyExitConfirm();
+      clearStudyUndoHistory();
+      playAudioCue('panelClose');
+      renderDeck();
+      showView('folder');
     }
 
     function shuffle(items) {
@@ -8651,8 +9376,8 @@
       if (!chosen.length) {
         playAudioCue('error');
         showToast(sessionMode === 'devil'
-          ? '目前沒有符合條件的卡片。請勾選「👀 未練習」或確認卡牌庫內有「⚠️ 未背熟」卡片。'
-          : '目前沒有符合所選狀態的卡片，請重新選擇。');
+          ? `目前沒有符合條件的卡片。請勾選「${statusInline('unpracticed', '未練習')}」或確認卡牌庫內有「${statusInline('unfamiliar', '未背熟')}」卡片。`
+          : '目前沒有符合所選狀態的卡片，請重新選擇。', sessionMode === 'devil');
         shakeModal($('#study-options-modal'));
         return;
       }
@@ -8717,6 +9442,7 @@
       }
 
       const studyFrontText = $('#study-front-text');
+      $('#study-front-status-pill').innerHTML = statusIcon(card.status);
       studyFrontText.textContent = card.front;
       scheduleVisibleCardFrontTextFit();
       setCardPhonetic($('#study-front-phonetic'), card);
@@ -8728,7 +9454,7 @@
       const progressPercent = sessionCards.length > 0
         ? Math.min(100, Math.max(0, ((sessionIndex + 1) / sessionCards.length) * 100))
         : 0;
-      $('#study-progress-text').textContent = sessionMode === 'devil' ? `尚餘 ${sessionCards.length} 張` : `${sessionIndex + 1} / ${sessionCards.length}`;
+      $('#study-progress-text').textContent = sessionMode === 'devil' ? `${devilMasteredCount + 1} / ${sessionInitialCount}` : `${sessionIndex + 1} / ${sessionCards.length}`;
       $('#study-progress-fill').style.width = sessionMode === 'devil'
         ? `${Math.min(100, (devilMasteredCount / Math.max(1, sessionInitialCount)) * 100)}%`
         : `${progressPercent}%`;
@@ -9098,9 +9824,21 @@
         if (!backdrop || backdrop.classList.contains('hidden') || backdrop.classList.contains('is-closing')) return;
 
         const viewport = window.visualViewport;
-        if (!viewport) return;
+        const modal = backdrop.querySelector(':scope > .modal');
+        if (!viewport || !modal) return;
+
         const keyboardHeight = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-        const keyboardOffset = keyboardHeight > 80 ? -Math.round(keyboardHeight / 2) : 0;
+        let keyboardOffset = 0;
+        if (keyboardHeight > 80) {
+          // Anchor the dialog near the keyboard instead of centering it in the
+          // entire remaining visual viewport, which leaves excessive blank space.
+          const renderedOffset = Number.parseFloat(window.getComputedStyle(modal).top) || 0;
+          const baseModalBottom = modal.getBoundingClientRect().bottom - renderedOffset;
+          const visibleViewportBottom = viewport.offsetTop + viewport.height;
+          const keyboardGap = 18;
+          keyboardOffset = Math.round(visibleViewportBottom - keyboardGap - baseModalBottom);
+        }
+
         const nextOffset = `${keyboardOffset}px`;
         if (backdrop.style.getPropertyValue('--create-deck-keyboard-offset') !== nextOffset) {
           backdrop.style.setProperty('--create-deck-keyboard-offset', nextOffset);
@@ -9113,14 +9851,82 @@
       window.visualViewport.addEventListener('scroll', syncCreateDeckModalKeyboardPosition, { passive: true });
     }
 
+    let createDeckInitialFocusTimer = 0;
+    function scheduleCreateDeckNameFocus() {
+      if (createDeckInitialFocusTimer) {
+        clearTimeout(createDeckInitialFocusTimer);
+        createDeckInitialFocusTimer = 0;
+      }
+
+      const backdrop = $('#create-deck-modal');
+      const dialog = backdrop?.querySelector('[role="dialog"]');
+      const input = $('#deck-name-input');
+      createDeckInitialFocusTimer = window.setTimeout(() => {
+        createDeckInitialFocusTimer = 0;
+        // Do not steal focus if the modal was closed, covered by another modal,
+        // or the user has already moved focus elsewhere during the delay.
+        if (!backdrop || backdrop.classList.contains('hidden') ||
+            backdrop.classList.contains('is-closing') || backdrop.inert ||
+            !dialog || document.activeElement !== dialog ||
+            !input || !input.isConnected || input.disabled) return;
+
+        try {
+          input.focus({ preventScroll: true });
+        } catch (_) {
+          input.focus();
+        }
+      }, 500);
+    }
+
+    function isIOSVirtualKeyboardEnvironment() {
+      const userAgent = navigator.userAgent || '';
+      const platform = navigator.platform || '';
+      return /iPad|iPhone|iPod/.test(userAgent) ||
+        (platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    function focusCreateDeckNameInputImmediately() {
+      const backdrop = $('#create-deck-modal');
+      const input = $('#deck-name-input');
+      if (!backdrop || backdrop.classList.contains('hidden') ||
+          backdrop.classList.contains('is-closing') || backdrop.inert ||
+          !input || !input.isConnected || input.disabled) return;
+
+      try {
+        input.focus({ preventScroll: true });
+      } catch (_) {
+        input.focus();
+      }
+    }
+
+    function openCreateDeckModalWithKeyboardFocus(options = {}) {
+      const backdrop = $('#create-deck-modal');
+      backdrop.style.setProperty('--create-deck-keyboard-offset', '0px');
+      const isIOS = isIOSVirtualKeyboardEnvironment();
+      // The dictionary result may leave its search field focused. On iOS, let
+      // ModalFocusManager focus the new deck-name input directly when opening
+      // from that button, avoiding an intermediate focus on the dialog itself.
+      const focusInputDuringOpen = isIOS && options.focusInputDirectlyOnIOS === true;
+      openModal(backdrop, { focusDialog: !focusInputDuringOpen });
+      if (isIOS) {
+        // When focusInputDuringOpen is true, ModalFocusManager has already
+        // focused the text input synchronously as part of openModal().
+        if (!focusInputDuringOpen) focusCreateDeckNameInputImmediately();
+      } else {
+        scheduleCreateDeckNameFocus();
+      }
+    }
+
     $('#toggle-create-deck-btn').addEventListener('click', () => {
       dictionaryDeckCreationPending = false;
       $('#deck-name-input').value = '';
-      $('#create-deck-modal').style.setProperty('--create-deck-keyboard-offset', '0px');
-      openModal($('#create-deck-modal'));
-      setTimeout(() => $('#deck-name-input').focus(), 40);
+      openCreateDeckModalWithKeyboardFocus();
     });
     function closeCreateDeckModal() {
+      if (createDeckInitialFocusTimer) {
+        clearTimeout(createDeckInitialFocusTimer);
+        createDeckInitialFocusTimer = 0;
+      }
       dictionaryDeckCreationPending = false;
       closeModal($('#create-deck-modal'));
       $('#deck-name-input').value = '';
@@ -9224,13 +10030,7 @@
       }
     });
 
-    $('#back-home-btn').addEventListener('click', () => {
-      if (hasSubViewHistory) {
-        window.history.back();
-        return;
-      }
-      returnHomeFromSubview();
-    });
+    $('#back-home-btn').addEventListener('click', returnHomeFromSubview);
 
     $('#edit-deck-name-btn').addEventListener('click', startDeckTitleEdit);
     $('#folder-title-input').addEventListener('keydown', event => {
@@ -9638,15 +10438,50 @@
     $('#mark-unfamiliar-btn').addEventListener('click', () => rateCurrentCard('unfamiliar'));
     $('#mark-mastered-btn').addEventListener('click', () => rateCurrentCard('mastered'));
     $('#undo-study-btn').addEventListener('click', undoPreviousStudyCard);
-    $('#leave-study-btn').addEventListener('click', () => { clearStudyUndoHistory(); playAudioCue('panelClose'); renderDeck(); showView('folder'); });
+    $('#leave-study-btn').addEventListener('click', () => {
+      if ($('#study-done').classList.contains('hidden')) openStudyExitConfirm();
+      else exitStudyToFolder();
+    });
+    $('#study-exit-confirm-continue-btn').addEventListener('click', () => closeStudyExitConfirm());
+    $('#study-exit-confirm-leave-btn').addEventListener('click', exitStudyToFolder);
+    $('#study-exit-confirm-modal').addEventListener('click', event => {
+      if (event.target === $('#study-exit-confirm-modal')) closeStudyExitConfirm();
+    });
     $('#quick-practice-btn').addEventListener('click', startQuickUnfamiliarPractice);
     $('#restart-options-btn').addEventListener('click', () => openStudyOptions(currentDeckId));
-    $('#done-back-folder-btn').addEventListener('click', () => { clearStudyUndoHistory(); playAudioCue('panelClose'); renderDeck(); showView('folder'); });
+    $('#done-back-folder-btn').addEventListener('click', exitStudyToFolder);
 
     $$('[data-theme-choice]').forEach(button => {
       button.addEventListener('click', () => setAppTheme(button.dataset.themeChoice));
     });
-    setAppTheme(document.documentElement.dataset.theme || 'light', false);
+    $('#system-theme-toggle').addEventListener('click', () => {
+      triggerHaptic('light');
+      setSystemThemePreference(!systemThemeEnabled);
+    });
+    if (systemThemeMediaQuery) {
+      const handleSystemThemeChange = event => syncSystemThemeFromOS(event.matches);
+      if (typeof systemThemeMediaQuery.addEventListener === 'function') {
+        systemThemeMediaQuery.addEventListener('change', handleSystemThemeChange);
+      } else {
+        // Legacy MediaQueryList API is still used by some Safari/WebKit builds.
+        systemThemeMediaQuery.addListener?.(handleSystemThemeChange);
+      }
+    }
+
+    // iOS standalone PWAs may not deliver a MediaQueryList change event while
+    // suspended. Re-read the OS preference whenever the app becomes active.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') syncSystemThemeFromOS();
+    });
+    window.addEventListener('pageshow', () => syncSystemThemeFromOS());
+    window.addEventListener('focus', () => syncSystemThemeFromOS());
+
+    if (systemThemeEnabled) {
+      setAppTheme(getSystemPreferredTheme(), false);
+    } else {
+      setAppTheme(document.documentElement.dataset.theme || 'light', false);
+    }
+    updateSystemThemeSettingUI();
 
     updateAudioSettingUI();
     updateHapticSettingUI();
@@ -10013,9 +10848,7 @@
       openCreateDeckModal() {
         dictionaryDeckCreationPending = true;
         $('#deck-name-input').value = '';
-        $('#create-deck-modal').style.setProperty('--create-deck-keyboard-offset', '0px');
-        openModal($('#create-deck-modal'));
-        setTimeout(() => $('#deck-name-input').focus(), 40);
+        openCreateDeckModalWithKeyboardFocus({ focusInputDirectlyOnIOS: true });
       },
       openTargetDictionaryImport({ deckId, word, meaningLines = [], examples = [], selectedExampleIndexes = [], phonetic = '', phoneticSource = '' } = {}) {
         const targetDeck = decks.find(deck => deck.id === deckId);
@@ -10109,6 +10942,7 @@
       if (!form) return;
 
       const input = document.getElementById('dictionary-preview-input');
+      const inputClearButton = document.getElementById('dictionary-preview-input-clear');
       const dictHeaderEl = document.querySelector('.dictionary-preview-heading');
       const clearButton = document.getElementById('dictionary-preview-clear');
       const resultCard = document.getElementById('dictionary-preview-result');
@@ -10141,6 +10975,14 @@
       ];
       let emptyInputWarningTimer = null;
       let lastEmptyQueryPlaceholder = '';
+      let emptySearchCount = 0;
+
+      function syncInputClearButton() {
+        if (!inputClearButton) return;
+        const hasText = input.value.length > 0;
+        inputClearButton.classList.toggle('hidden', !hasText);
+        inputClearButton.setAttribute('aria-hidden', String(!hasText));
+      }
 
       function clearEmptyInputWarning() {
         if (emptyInputWarningTimer !== null) {
@@ -10151,7 +10993,7 @@
         input.setAttribute('placeholder', originalInputPlaceholder);
       }
 
-      function showEmptyInputWarning() {
+      function showEmptyInputWarning(showEasterEgg = false) {
         if (emptyInputWarningTimer !== null) {
           window.clearTimeout(emptyInputWarningTimer);
           emptyInputWarningTimer = null;
@@ -10160,11 +11002,14 @@
         input.classList.remove('is-empty-shake');
         void input.offsetWidth;
 
-        const availablePlaceholders = emptyQueryPlaceholders.length > 1
-          ? emptyQueryPlaceholders.filter(message => message !== lastEmptyQueryPlaceholder)
-          : emptyQueryPlaceholders;
-        const selectedPlaceholder = availablePlaceholders[Math.floor(Math.random() * availablePlaceholders.length)];
-        lastEmptyQueryPlaceholder = selectedPlaceholder;
+        let selectedPlaceholder = '請先輸入單字或片語';
+        if (showEasterEgg) {
+          const availablePlaceholders = emptyQueryPlaceholders.length > 1
+            ? emptyQueryPlaceholders.filter(message => message !== lastEmptyQueryPlaceholder)
+            : emptyQueryPlaceholders;
+          selectedPlaceholder = availablePlaceholders[Math.floor(Math.random() * availablePlaceholders.length)];
+          lastEmptyQueryPlaceholder = selectedPlaceholder;
+        }
         input.setAttribute('placeholder', selectedPlaceholder);
         input.classList.add('is-empty-shake');
 
@@ -10178,7 +11023,19 @@
         }, 2500);
       }
 
-      input.addEventListener('input', clearEmptyInputWarning);
+      input.addEventListener('input', () => {
+        clearEmptyInputWarning();
+        syncInputClearButton();
+      });
+      syncInputClearButton();
+
+      inputClearButton?.addEventListener('click', event => {
+        event.preventDefault();
+        input.value = '';
+        clearEmptyInputWarning();
+        syncInputClearButton();
+        input.focus();
+      });
 
       // Only the queried word and its local Chinese meaning lines are kept for the add-to-card handoff.
       let currentDictionaryImport = null;
@@ -10530,8 +11387,95 @@
         }
       }
 
+      const DICTIONARY_STATUS_ICON_SHAPES = {
+        'book-open-check': [
+          { tag: 'path', attrs: { d: 'M12 5v16' } },
+          { tag: 'path', attrs: { d: 'm16 12 2 2 4-4' } },
+          { tag: 'path', attrs: { d: 'M22 6V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2h4.001A2 2 0 0 0 22 17v-1.344' } }
+        ],
+        'book-exclamation-point': [
+          { tag: 'path', attrs: { d: 'M12 13h.01' } },
+          { tag: 'path', attrs: { d: 'M12 6v3' } },
+          { tag: 'path', attrs: { d: 'M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20' } }
+        ],
+        'book-search': [
+          { tag: 'path', attrs: { d: 'M11 22H5.5a1 1 0 0 1 0-5h4.501' } },
+          { tag: 'path', attrs: { d: 'm21 22-1.879-1.878' } },
+          { tag: 'path', attrs: { d: 'M3 19.5v-15A2.5 2.5 0 0 1 5.5 2H18a1 1 0 0 1 1 1v8' } },
+          { tag: 'circle', attrs: { cx: '17', cy: '18', r: '3' } }
+        ],
+        'book-minus': [
+          { tag: 'path', attrs: { d: 'M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20' } },
+          { tag: 'path', attrs: { d: 'M9 10h6' } }
+        ]
+      };
+
+      function createDictionaryStatusIcon(iconName) {
+        const svgNamespace = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNamespace, 'svg');
+        svg.setAttribute('xmlns', svgNamespace);
+        svg.setAttribute('width', '18');
+        svg.setAttribute('height', '18');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.75');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('class', `dict-result-status-icon lucide lucide-${iconName} preview-icon`);
+        svg.setAttribute('aria-hidden', 'true');
+
+        for (const shape of DICTIONARY_STATUS_ICON_SHAPES[iconName] || []) {
+          const element = document.createElementNS(svgNamespace, shape.tag);
+          for (const [attribute, value] of Object.entries(shape.attrs)) {
+            element.setAttribute(attribute, value);
+          }
+          svg.appendChild(element);
+        }
+        return svg;
+      }
+
       function setStatus(message, state = '') {
-        statusElement.textContent = message;
+        const statusMessage = String(message ?? '');
+        const normalizedMessage = statusMessage.trim();
+        const successMessages = new Set([
+          '查詢完成，已載入釋義、音標與例句。',
+          '已取得釋義與例句，暫無可用音標。',
+          '已取得釋義與音標，暫無例句。',
+          '已載入釋義，暫無音標與例句。'
+        ]);
+        const errorMessages = new Set([
+          '字典查詢暫時失敗。',
+          '查無此字，請確認拼字。',
+          '線上查詢失敗，無中文釋義。'
+        ]);
+        const warningMessages = new Set([
+          '查無線上資料，本地讀取失敗。',
+          '已取得線上資料，本地讀取失敗。',
+          '已載入本地釋義，線上查詢失敗。',
+          '已載入本地釋義，線上無資料。',
+          '已取得音標或例句，無中文釋義。',
+          '目前沒有可用字典資料。'
+        ]);
+
+        let iconName = '';
+        if (normalizedMessage.startsWith('正在查詢')) {
+          iconName = 'book-search';
+        } else if (successMessages.has(normalizedMessage)) {
+          iconName = 'book-open-check';
+        } else if (errorMessages.has(normalizedMessage)) {
+          iconName = 'book-exclamation-point';
+        } else if (warningMessages.has(normalizedMessage)) {
+          iconName = 'book-minus';
+        }
+
+        const statusText = document.createElement('span');
+        statusText.className = 'dict-result-status-text';
+        statusText.textContent = statusMessage;
+        statusElement.replaceChildren(
+          ...(iconName ? [createDictionaryStatusIcon(iconName)] : []),
+          statusText
+        );
         statusElement.className = 'dict-result-status';
         if (state) statusElement.classList.add(`is-${state}`);
       }
@@ -10629,6 +11573,8 @@
         hideTargetOperations();
         clearEmptyInputWarning();
         input.value = '';
+        syncInputClearButton();
+        input.blur();
         resultCard.setAttribute('aria-busy', 'false');
 
         if (resultWasVisible) {
@@ -10637,7 +11583,6 @@
           resultCard.classList.add('hidden');
           clearDictionaryResultContent();
         }
-        input.focus();
         if (shouldReturnToTop) {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -10819,7 +11764,8 @@
       function renderOnlineSupplement(word, localResult, onlineResult) {
         if (onlineResult.kind === 'aborted') return;
         const localData = localResult.status === 'fulfilled' ? localResult.value : null;
-        const entry = localData && Object.prototype.hasOwnProperty.call(localData, word) ? localData[word] : null;
+        const hasLocalEntry = Boolean(localData && Object.prototype.hasOwnProperty.call(localData, word));
+        const entry = hasLocalEntry ? localData[word] : null;
         const localIPA = formatUKIPA(entry && typeof entry === 'object' ? entry.p : '');
         const details = onlineResult.kind === 'ok' ? extractOnlineDetails(onlineResult.entries) : { phonetic: '', phoneticIsAmerican: false, examples: [] };
         const onlineIPA = String(details.phonetic || '').trim();
@@ -10847,6 +11793,9 @@
         const localMeanings = rawLocalMeanings
           .map(normalizeMeaningForDisplay)
           .filter(Boolean);
+        if (hasLocalEntry || onlineResult.kind === 'ok' || localMeanings.length > 0 || finalIPA || (details.examples || []).length > 0) {
+          emptySearchCount = 0;
+        }
         const status = getDictionaryStatus(localMeanings, finalIPA, details.examples || [], localResult, onlineResult);
         setStatus(status.message, status.state);
       }
@@ -10864,7 +11813,8 @@
           hideTargetOperations();
           resultCard.classList.add('hidden');
           resultCard.setAttribute('aria-busy', 'false');
-          showEmptyInputWarning();
+          emptySearchCount += 1;
+          showEmptyInputWarning(emptySearchCount >= 6);
           return;
         }
 
@@ -10885,7 +11835,7 @@
         ipaElement.textContent = '正在取得音標…';
         resultBody.classList.remove('is-collapsed');
         updateToggleButton(true);
-        setStatus('正在查詢本地與線上字典…');
+        setStatus('正在查詢本地與線上字典…', 'warning');
         appendTextLines(meaningsElement, [], '正在查詢本地中文釋義…');
         renderDictionaryExamples([], word, true);
 
@@ -11322,7 +12272,7 @@
       openButton?.addEventListener('click',openForCard);
       window.addEventListener('vocab-open-target-dict-import',event=>openForTarget(event.detail||{}));
       searchForm?.addEventListener('submit',event=>{event.preventDefault();if(!String(searchInput?.value||'').trim()){playAudioCue('error');return;}playAudioCue('tick');void search();});
-      $('close-dict-import-btn')?.addEventListener('click',close); $('dict-import-cancel-btn')?.addEventListener('click',close);
+      $('dict-import-cancel-btn')?.addEventListener('click',close);
       backdrop.addEventListener('click',event=>{if(event.target===backdrop)close();});
       applyButton?.addEventListener('click',()=>{
         if(!current)return;
