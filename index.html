@@ -8881,7 +8881,7 @@
       const masteredTotal = decks.reduce((total, deck) => total + getCounts(deck).mastered, 0);
       $('#home-mastery-copy').innerHTML = masteredTotal === 0
         ? '還沒開始背單字喔 搞啥？'
-        : `已經背熟 <strong id="home-mastered-count">${masteredTotal}</strong> 個單字，猛哥！`;
+        : `已經背熟 <strong id="home-mastered-count">${masteredTotal}</strong> 個單字！`;
 
       entries.forEach(({ deck, iconButton, name, meta, openArea }) => {
         const counts = getCounts(deck);
@@ -8900,7 +8900,7 @@
       const masteredTotal = decks.reduce((total, deck) => total + getCounts(deck).mastered, 0);
       $('#home-mastery-copy').innerHTML = masteredTotal === 0
         ? '還沒開始背單字喔 搞啥？'
-        : `已經背熟 <strong id="home-mastered-count">${masteredTotal}</strong> 個單字，猛哥！`;
+        : `已經背熟 <strong id="home-mastered-count">${masteredTotal}</strong> 個單字！`;
       const list = $('#folder-list');
       if (!decks.length) {
         list.innerHTML = `

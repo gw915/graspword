@@ -1,4 +1,4 @@
-const CACHE_NAME = 'GW-pwa-v40';
+const CACHE_NAME = 'GW-pwa-v41';
 const APP_SHELL = [
   './',
   './index.html',
